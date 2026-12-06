@@ -1,0 +1,6 @@
+[
+  { "id": "mice", "name": "Мыши" },
+  { "id": "keyboards", "name": "Клавиатуры" },
+  { "id": "headsets", "name": "Гарнитуры" },
+  { "id": "mousepads", "name": "Коврики" }
+]

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="800" viewBox="0 0 800 800">
+  <rect width="800" height="800" fill="#ffffff"/>
+  <!-- soft shadow -->
+  <ellipse cx="400" cy="620" rx="140" ry="28" fill="#000" opacity="0.06"/>
+  <!-- mouse body -->
+  <path d="M400 180c-70 0-130 55-130 150 0 110 50 220 130 220s130-110 130-220c0-95-60-150-130-150z" fill="#2a2a2a"/>
+  <path d="M400 200c-55 0-100 45-100 130 0 95 42 190 100 190s100-95 100-190c0-85-45-130-100-130z" fill="#3d3d3d"/>
+  <!-- scroll wheel -->
+  <rect x="388" y="250" width="24" height="70" rx="12" fill="#1a1a1a"/>
+  <rect x="392" y="258" width="16" height="20" rx="8" fill="#0d6b5c"/>
+  <!-- side accent -->
+  <path d="M280 320c-8 40-10 80-8 120 15-5 25-20 30-45 5-30 0-55-22-75z" fill="#0d6b5c" opacity="0.8"/>
+  <text x="400" y="720" text-anchor="middle" fill="#1c1917" font-family="system-ui,sans-serif" font-size="28" font-weight="600">Razer DeathAdder V3</text>
+  <text x="400" y="755" text-anchor="middle" fill="#9a948c" font-family="system-ui,sans-serif" font-size="18">Gaming Mouse</text>
+</svg>

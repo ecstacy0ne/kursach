@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="800" viewBox="0 0 800 800">
+  <rect width="800" height="800" fill="#ffffff"/>
+  <ellipse cx="400" cy="630" rx="230" ry="28" fill="#000" opacity="0.06"/>
+  <rect x="100" y="270" width="600" height="240" rx="16" fill="#2a2a2a"/>
+  <rect x="118" y="288" width="564" height="204" rx="8" fill="#353535"/>
+  <g fill="#4a4a4a">
+    <rect x="136" y="308" width="34" height="34" rx="5"/><rect x="178" y="308" width="34" height="34" rx="5"/><rect x="220" y="308" width="34" height="34" rx="5"/><rect x="262" y="308" width="34" height="34" rx="5"/><rect x="304" y="308" width="34" height="34" rx="5"/><rect x="346" y="308" width="34" height="34" rx="5"/><rect x="388" y="308" width="34" height="34" rx="5"/><rect x="430" y="308" width="34" height="34" rx="5"/><rect x="472" y="308" width="34" height="34" rx="5"/><rect x="514" y="308" width="34" height="34" rx="5"/><rect x="556" y="308" width="34" height="34" rx="5"/><rect x="598" y="308" width="34" height="34" rx="5"/>
+    <rect x="136" y="354" width="34" height="34" rx="5"/><rect x="178" y="354" width="34" height="34" rx="5"/><rect x="220" y="354" width="34" height="34" rx="5"/><rect x="262" y="354" width="34" height="34" rx="5"/><rect x="304" y="354" width="34" height="34" rx="5"/><rect x="346" y="354" width="34" height="34" rx="5"/><rect x="388" y="354" width="34" height="34" rx="5"/><rect x="430" y="354" width="34" height="34" rx="5"/><rect x="472" y="354" width="34" height="34" rx="5"/><rect x="514" y="354" width="34" height="34" rx="5"/><rect x="556" y="354" width="34" height="34" rx="5"/><rect x="598" y="354" width="34" height="34" rx="5"/>
+    <rect x="156" y="400" width="480" height="34" rx="5"/>
+    <rect x="620" y="308" width="40" height="80" rx="6" fill="#6b7fd7" opacity="0.9"/>
+  </g>
+  <text x="400" y="720" text-anchor="middle" fill="#1c1917" font-family="system-ui,sans-serif" font-size="26" font-weight="600">Corsair K95 Platinum</text>
+  <text x="400" y="755" text-anchor="middle" fill="#9a948c" font-family="system-ui,sans-serif" font-size="18">Keyboard</text>
+</svg>

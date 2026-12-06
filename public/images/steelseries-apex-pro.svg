@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="800" viewBox="0 0 800 800">
+  <rect width="800" height="800" fill="#ffffff"/>
+  <ellipse cx="400" cy="620" rx="220" ry="28" fill="#000" opacity="0.06"/>
+  <rect x="120" y="280" width="560" height="220" rx="16" fill="#2a2a2a"/>
+  <rect x="140" y="300" width="520" height="180" rx="8" fill="#333"/>
+  <!-- keys row -->
+  <g fill="#4a4a4a">
+    <rect x="160" y="320" width="36" height="36" rx="6"/><rect x="204" y="320" width="36" height="36" rx="6"/><rect x="248" y="320" width="36" height="36" rx="6"/><rect x="292" y="320" width="36" height="36" rx="6"/><rect x="336" y="320" width="36" height="36" rx="6"/><rect x="380" y="320" width="36" height="36" rx="6"/><rect x="424" y="320" width="36" height="36" rx="6"/><rect x="468" y="320" width="36" height="36" rx="6"/><rect x="512" y="320" width="36" height="36" rx="6"/><rect x="556" y="320" width="36" height="36" rx="6"/><rect x="600" y="320" width="36" height="36" rx="6"/>
+    <rect x="160" y="368" width="36" height="36" rx="6"/><rect x="204" y="368" width="36" height="36" rx="6"/><rect x="248" y="368" width="36" height="36" rx="6"/><rect x="292" y="368" width="36" height="36" rx="6"/><rect x="336" y="368" width="36" height="36" rx="6"/><rect x="380" y="368" width="36" height="36" rx="6"/><rect x="424" y="368" width="36" height="36" rx="6"/><rect x="468" y="368" width="36" height="36" rx="6"/><rect x="512" y="368" width="36" height="36" rx="6"/><rect x="556" y="368" width="36" height="36" rx="6"/><rect x="600" y="368" width="36" height="36" rx="6"/>
+    <rect x="180" y="416" width="400" height="36" rx="6"/>
+  </g>
+  <rect x="160" y="320" width="36" height="36" rx="6" fill="#c45c4a" opacity="0.9"/>
+  <text x="400" y="720" text-anchor="middle" fill="#1c1917" font-family="system-ui,sans-serif" font-size="28" font-weight="600">SteelSeries Apex Pro</text>
+  <text x="400" y="755" text-anchor="middle" fill="#9a948c" font-family="system-ui,sans-serif" font-size="18">Keyboard</text>
+</svg>

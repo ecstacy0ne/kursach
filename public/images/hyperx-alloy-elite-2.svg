@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="800" viewBox="0 0 800 800">
+  <rect width="800" height="800" fill="#ffffff"/>
+  <ellipse cx="400" cy="620" rx="200" ry="26" fill="#000" opacity="0.06"/>
+  <rect x="150" y="290" width="500" height="200" rx="14" fill="#2a2a2a"/>
+  <rect x="168" y="308" width="464" height="164" rx="8" fill="#383838"/>
+  <g fill="#505050">
+    <rect x="186" y="326" width="32" height="32" rx="5"/><rect x="226" y="326" width="32" height="32" rx="5"/><rect x="266" y="326" width="32" height="32" rx="5"/><rect x="306" y="326" width="32" height="32" rx="5"/><rect x="346" y="326" width="32" height="32" rx="5"/><rect x="386" y="326" width="32" height="32" rx="5"/><rect x="426" y="326" width="32" height="32" rx="5"/><rect x="466" y="326" width="32" height="32" rx="5"/><rect x="506" y="326" width="32" height="32" rx="5"/><rect x="546" y="326" width="32" height="32" rx="5"/>
+    <rect x="186" y="370" width="32" height="32" rx="5"/><rect x="226" y="370" width="32" height="32" rx="5"/><rect x="266" y="370" width="32" height="32" rx="5"/><rect x="306" y="370" width="32" height="32" rx="5"/><rect x="346" y="370" width="32" height="32" rx="5"/><rect x="386" y="370" width="32" height="32" rx="5"/><rect x="426" y="370" width="32" height="32" rx="5"/><rect x="466" y="370" width="32" height="32" rx="5"/><rect x="506" y="370" width="32" height="32" rx="5"/><rect x="546" y="370" width="32" height="32" rx="5"/>
+    <rect x="206" y="414" width="360" height="32" rx="5"/>
+  </g>
+  <rect x="186" y="326" width="32" height="32" rx="5" fill="#d4782a"/>
+  <text x="400" y="720" text-anchor="middle" fill="#1c1917" font-family="system-ui,sans-serif" font-size="28" font-weight="600">HyperX Alloy Elite 2</text>
+  <text x="400" y="755" text-anchor="middle" fill="#9a948c" font-family="system-ui,sans-serif" font-size="18">Keyboard TKL</text>
+</svg>

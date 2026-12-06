@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="800" viewBox="0 0 800 800">
+  <rect width="800" height="800" fill="#ffffff"/>
+  <ellipse cx="400" cy="640" rx="160" ry="30" fill="#000" opacity="0.06"/>
+  <!-- headband -->
+  <path d="M220 340 C220 200 580 200 580 340" fill="none" stroke="#2a2a2a" stroke-width="36" stroke-linecap="round"/>
+  <path d="M220 340 C220 210 580 210 580 340" fill="none" stroke="#444" stroke-width="20" stroke-linecap="round"/>
+  <!-- ear cups -->
+  <rect x="175" y="320" width="90" height="130" rx="28" fill="#2a2a2a"/>
+  <rect x="535" y="320" width="90" height="130" rx="28" fill="#2a2a2a"/>
+  <rect x="190" y="340" width="60" height="90" rx="18" fill="#3b7dd8" opacity="0.9"/>
+  <rect x="550" y="340" width="60" height="90" rx="18" fill="#3b7dd8" opacity="0.9"/>
+  <circle cx="220" cy="385" r="16" fill="#fff" opacity="0.25"/>
+  <circle cx="580" cy="385" r="16" fill="#fff" opacity="0.25"/>
+  <text x="400" y="720" text-anchor="middle" fill="#1c1917" font-family="system-ui,sans-serif" font-size="28" font-weight="600">Logitech G Pro X 2</text>
+  <text x="400" y="755" text-anchor="middle" fill="#9a948c" font-family="system-ui,sans-serif" font-size="18">Headset</text>
+</svg>

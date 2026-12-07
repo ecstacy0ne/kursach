@@ -10,19 +10,25 @@
       </nav>
 
       <div class="grid" ref="mainGridEl">
-        <div class="gallery-wrap" :class="{ oos: !product.inStock }">
+        <div class="gallery-wrap" :class="{ oos: !inStock }">
           <div v-if="gallery.length > 1" class="thumbs-col" role="tablist" aria-label="Фотографии">
             <button
               v-for="(img, i) in gallery"
-              :key="img"
+              :key="img + '-' + i"
               type="button"
               class="thumb"
               :class="{ on: i === activeIdx }"
               role="tab"
               :aria-selected="i === activeIdx"
-              @click="activeIdx = i"
+              @click="selectThumb(i)"
             >
-              <img :src="'/images/' + img" :alt="'Фото ' + (i + 1)" />
+              <img
+                v-if="!thumbErrors[i]"
+                :src="resolveImg(img)"
+                :alt="'Фото ' + (i + 1)"
+                @error="thumbErrors[i] = true"
+              />
+              <span v-else class="thumb-fallback">{{ emoji }}</span>
             </button>
           </div>
           <div class="gallery product-media-bg">
@@ -37,7 +43,7 @@
             <div v-else class="image-placeholder big">
               <span class="emoji">{{ emoji }}</span>
             </div>
-            <div v-if="!product.inStock" class="soon-banner">Скоро будет в наличии</div>
+            <div v-if="!inStock" class="soon-banner">Скоро будет в наличии</div>
             <button
               v-if="gallery.length > 1"
               type="button"
@@ -63,14 +69,14 @@
 
           <div v-if="zoomOpen && activeSrc" class="zoom-overlay" @click="zoomOpen = false">
             <img :src="activeSrc" :alt="product.name" @click.stop />
-            <button type="button" class="zoom-close" @click="zoomOpen = false">×</button>
+            <button type="button" class="zoom-close" aria-label="Закрыть" @click="zoomOpen = false">×</button>
           </div>
         </div>
 
         <div class="info">
           <div class="meta">
             <span class="sku">SKU {{ product.sku }}</span>
-            <span class="rating">★ {{ product.rating }}</span>
+            <span class="rating">★ {{ Number(product.rating) > 0 ? product.rating : '—' }}</span>
           </div>
           <h1>{{ product.name }}</h1>
           <div class="price-block">
@@ -80,32 +86,50 @@
           </div>
           <p class="desc">{{ product.description }}</p>
           <p class="details">{{ product.details }}</p>
-          <p class="stock" :class="{ out: !product.inStock }">
-            {{ product.inStock ? '✓ В наличии' : '⏳ Скоро будет — следите за обновлениями' }}
+          <p class="stock" :class="{ out: !inStock }">
+            {{ inStock ? '✓ В наличии' : 'Скоро будет — следите за обновлениями' }}
           </p>
-          <div class="qty-row" v-if="product.inStock">
-            <button type="button" @click="qty > 1 && qty--" aria-label="Меньше">−</button>
-            <input 
-              type="number" 
-              v-model.number="qty" 
-              min="1" 
-              aria-label="Количество" 
+
+          <p v-if="qtyInCart > 0" class="in-cart-note">
+            Уже в корзине: <strong>{{ qtyInCart }} шт.</strong> ·
+            <router-link to="/cart">Перейти в корзину →</router-link>
+          </p>
+
+          <div class="qty-row" v-if="inStock">
+            <button type="button" :disabled="qty <= 1" @click="qty > 1 && qty--" aria-label="Меньше">−</button>
+            <input
+              type="number"
+              inputmode="numeric"
+              v-model.number="qty"
+              min="1"
+              max="99"
+              aria-label="Количество"
               @change="validateQty"
             />
-            <button type="button" @click="qty++" aria-label="Больше">+</button>
+            <button type="button" :disabled="qty >= 99" @click="qty < 99 && qty++" aria-label="Больше">+</button>
           </div>
+
           <div class="actions">
             <button
               type="button"
               class="btn"
-              :class="product.inStock ? 'btn-primary' : 'btn-secondary'"
-              :disabled="!product.inStock"
+              :class="inStock ? 'btn-primary' : 'btn-secondary'"
+              :disabled="!inStock"
               @click="addCart"
             >
-              {{ product.inStock ? 'В корзину' : 'Скоро в наличии' }}
+              {{ inStock ? (qtyInCart > 0 ? 'Добавить ещё' : 'В корзину') : 'Скоро в наличии' }}
             </button>
-            <button type="button" class="btn btn-secondary" @click="toggleFav">
-              {{ favorited ? '♥ В избранном' : '♡ В избранное' }}
+            <button type="button" class="btn btn-secondary btn-icon" @click="toggleFav">
+              <svg class="ico" :class="{ filled: favorited }" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+              </svg>
+              {{ favorited ? 'В избранном' : 'В избранное' }}
+            </button>
+            <button type="button" class="btn btn-secondary btn-icon" :class="{ active: inCompare }" @click="toggleCompare">
+              <svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M16 3l4 4-4 4M20 7H4M8 21l-4-4 4-4M4 17h16" />
+              </svg>
+              {{ inCompare ? 'В сравнении' : 'Сравнить' }}
             </button>
           </div>
         </div>
@@ -132,18 +156,19 @@
         </div>
       </section>
 
-      <!-- Отзывы с гистограммой -->
+      <!-- Отзывы -->
       <section class="reviews">
         <div class="reviews-header">
           <h2>Отзывы</h2>
           <div class="rating-summary">
             <div class="big-score">
-              <span class="num">{{ product.rating }}</span>
-              <span class="stars">★★★★★</span>
+              <span class="num">{{ Number(product.rating) > 0 ? product.rating : '—' }}</span>
+              <span class="stars" :aria-label="`Рейтинг ${product.rating || 0} из 5`">
+                <span v-for="n in 5" :key="n" :class="{ off: n > roundedRating }">★</span>
+              </span>
               <span class="count">{{ (product.reviews || []).length }} отзывов</span>
             </div>
-            
-            <!-- Гистограмма распределения -->
+
             <div class="rating-bars">
               <div v-for="star in [5, 4, 3, 2, 1]" :key="star" class="r-bar-row">
                 <span class="r-star">{{ star }} ★</span>
@@ -156,23 +181,37 @@
           </div>
         </div>
 
-        <div v-if="user.isLoggedIn" class="review-form">
-          <div class="stars" @mouseleave="hoverRating = 0">
+        <form v-if="user.isLoggedIn" class="review-form" @submit.prevent="submitReview" novalidate>
+          <div class="stars" role="group" aria-label="Ваша оценка" @mouseleave="hoverRating = 0">
             <button
               v-for="n in 5"
               :key="n"
               type="button"
               class="star"
               :class="{ on: n <= (hoverRating || reviewRating) }"
+              :aria-label="`Оценка ${n} из 5`"
+              :aria-pressed="n === reviewRating"
               @mouseenter="hoverRating = n"
               @click="reviewRating = n"
             >★</button>
           </div>
-          <textarea v-model="reviewText" rows="3" placeholder="Напишите честный отзыв о товаре..."></textarea>
-          <button type="button" class="btn btn-primary btn-small" @click="submitReview">Отправить отзыв</button>
-        </div>
+          <label for="rev-text" class="sr-only">Текст отзыва</label>
+          <textarea
+            id="rev-text"
+            v-model="reviewText"
+            rows="3"
+            maxlength="1000"
+            placeholder="Напишите честный отзыв о товаре..."
+            @input="reviewError = ''"
+          ></textarea>
+          <div class="review-form-foot">
+            <button type="submit" class="btn btn-primary btn-small">Отправить отзыв</button>
+            <span class="char-count">{{ reviewText.length }} / 1000</span>
+          </div>
+          <p v-if="reviewError" class="rev-err" role="alert">{{ reviewError }}</p>
+        </form>
         <p v-else class="auth-hint">
-          <router-link to="/login">Войдите</router-link>, чтобы оставить отзыв.
+          <router-link :to="{ path: '/login', query: { redirect: route.fullPath } }">Войдите</router-link>, чтобы оставить отзыв.
         </p>
 
         <div v-if="product.reviews?.length" class="list">
@@ -182,13 +221,19 @@
               <span class="rr">★ {{ r.rating }}</span>
             </div>
             <p>{{ r.text }}</p>
-            <button v-if="user.isAdmin" type="button" class="del-rev" @click="removeReview(r.id)">Удалить</button>
+            <div v-if="user.isAdmin" class="rev-admin">
+              <template v-if="confirmDeleteId === r.id">
+                <span class="confirm-text">Удалить отзыв?</span>
+                <button type="button" class="del-rev" @click="removeReview(r.id)">Да</button>
+                <button type="button" class="cancel-rev" @click="confirmDeleteId = null">Отмена</button>
+              </template>
+              <button v-else type="button" class="del-rev" @click="confirmDeleteId = r.id">Удалить</button>
+            </div>
           </div>
         </div>
         <p v-else class="text-muted">Пока нет отзывов</p>
       </section>
 
-      <!-- Плавающая плашка покупки при скролле вниз -->
       <Transition name="slide-up">
         <div v-if="showStickyBar" class="sticky-buy-bar">
           <div class="container sbb-inner">
@@ -199,13 +244,13 @@
                 <span class="sbb-price">{{ finalPrice.toLocaleString('ru-RU') }} ₽</span>
               </div>
             </div>
-            <button 
-              type="button" 
-              class="btn btn-primary btn-small" 
-              :disabled="!product.inStock"
+            <button
+              type="button"
+              class="btn btn-primary btn-small"
+              :disabled="!inStock"
               @click="addCart"
             >
-              {{ product.inStock ? 'В корзину' : 'Скоро' }}
+              {{ inStock ? (qtyInCart > 0 ? `В корзине (${qtyInCart}) +` : 'В корзину') : 'Скоро' }}
             </button>
           </div>
         </div>
@@ -221,14 +266,22 @@
 </template>
 
 <script setup>
-import { computed, ref, watch, onMounted, onUnmounted } from 'vue'
+import { computed, ref, reactive, watch, onMounted, onUnmounted } from 'vue'
 import { useRoute } from 'vue-router'
-import { useProductsStore, useCartStore, useFavoritesStore, useUserStore, useToastStore } from '../stores'
+import {
+  useProductsStore,
+  useCartStore,
+  useFavoritesStore,
+  useUserStore,
+  useToastStore,
+  useCompareStore
+} from '../stores'
 
 const route = useRoute()
 const products = useProductsStore()
 const cart = useCartStore()
 const fav = useFavoritesStore()
+const compare = useCompareStore()
 const user = useUserStore()
 const toast = useToastStore()
 
@@ -236,25 +289,44 @@ const qty = ref(1)
 const reviewRating = ref(5)
 const hoverRating = ref(0)
 const reviewText = ref('')
+const reviewError = ref('')
 const activeIdx = ref(0)
 const imgErr = ref(false)
+const thumbErrors = reactive({})
 const specsOpen = ref(true)
 const zoomOpen = ref(false)
 const showStickyBar = ref(false)
 const mainGridEl = ref(null)
+const confirmDeleteId = ref(null)
 
 const product = computed(() => products.getById(route.params.id))
+const inStock = computed(() => product.value?.inStock !== false)
+
 const gallery = computed(() => {
   if (!product.value) return []
   if (product.value.images?.length) return product.value.images
   return product.value.image ? [product.value.image] : []
 })
+
+function resolveImg(raw) {
+  if (!raw) return null
+  const src = String(raw).trim()
+  if (!src) return null
+  if (/^(https?:\/\/|data:|blob:|\/)/i.test(src)) return src
+  return `/images/${src}`
+}
+
 const activeSrc = computed(() => {
   if (imgErr.value || !gallery.value.length) return null
-  return '/images/' + gallery.value[activeIdx.value]
+  return resolveImg(gallery.value[activeIdx.value])
 })
+
 const finalPrice = computed(() => (product.value ? cart.discountedPrice(product.value) : 0))
-const favorited = computed(() => product.value && fav.isFavorite(product.value.id))
+const qtyInCart = computed(() => (product.value ? cart.getQuantity(product.value.id) : 0))
+const favorited = computed(() => (product.value ? fav.isFavorite(product.value.id) : false))
+const inCompare = computed(() => (product.value ? compare.has(product.value.id) : false))
+const roundedRating = computed(() => Math.round(Number(product.value?.rating) || 0))
+
 const emoji = computed(() => {
   const map = { mice: '🖱️', keyboards: '⌨️', headsets: '🎧', mousepads: '🟩' }
   return map[product.value?.category] || '🎮'
@@ -262,25 +334,40 @@ const emoji = computed(() => {
 
 function getRatingPercent(star) {
   const revs = product.value?.reviews || []
-  if (!revs.length) {
-    return star === Math.round(product.value?.rating || 5) ? 100 : 0
-  }
-  const count = revs.filter(r => Math.round(r.rating) === star).length
+  if (!revs.length) return 0
+  const count = revs.filter((r) => Math.round(Number(r.rating) || 0) === star).length
   return Math.round((count / revs.length) * 100)
 }
 
 function handleScroll() {
-  if (!mainGridEl.value) return
+  if (!mainGridEl.value) {
+    showStickyBar.value = false
+    return
+  }
   const rect = mainGridEl.value.getBoundingClientRect()
   showStickyBar.value = rect.bottom < 0
+}
+
+function clearThumbErrors() {
+  Object.keys(thumbErrors).forEach((k) => { delete thumbErrors[k] })
 }
 
 watch(() => route.params.id, () => {
   qty.value = 1
   activeIdx.value = 0
   imgErr.value = false
+  zoomOpen.value = false
+  showStickyBar.value = false
+  confirmDeleteId.value = null
+  reviewError.value = ''
+  clearThumbErrors()
 })
-watch(gallery, () => { activeIdx.value = 0; imgErr.value = false })
+
+watch(gallery, () => {
+  activeIdx.value = 0
+  imgErr.value = false
+  clearThumbErrors()
+})
 
 watch(zoomOpen, (v) => {
   document.body.style.overflow = v ? 'hidden' : ''
@@ -288,11 +375,14 @@ watch(zoomOpen, (v) => {
 
 function validateQty() {
   const val = parseInt(qty.value, 10)
-  if (isNaN(val) || val < 1) {
-    qty.value = 1
-  } else {
-    qty.value = val
-  }
+  if (isNaN(val) || val < 1) qty.value = 1
+  else if (val > 99) qty.value = 99
+  else qty.value = val
+}
+
+function selectThumb(i) {
+  activeIdx.value = i
+  imgErr.value = false
 }
 
 function onImgErr() { imgErr.value = true }
@@ -302,14 +392,29 @@ function nextImg() {
   activeIdx.value = (activeIdx.value + 1) % gallery.value.length
   imgErr.value = false
 }
+
 function prevImg() {
   if (!gallery.value.length) return
   activeIdx.value = (activeIdx.value - 1 + gallery.value.length) % gallery.value.length
   imgErr.value = false
 }
+
 function onKey(e) {
   if (!product.value) return
-  if (e.key === 'Escape') zoomOpen.value = false
+  if (e.key === 'Escape') {
+    zoomOpen.value = false
+    return
+  }
+  const target = e.target
+  if (
+    target instanceof HTMLElement &&
+    (target.tagName === 'INPUT' ||
+      target.tagName === 'TEXTAREA' ||
+      target.tagName === 'SELECT' ||
+      target.isContentEditable)
+  ) {
+    return
+  }
   if (zoomOpen.value) return
   if (e.key === 'ArrowRight') nextImg()
   if (e.key === 'ArrowLeft') prevImg()
@@ -319,6 +424,7 @@ onMounted(() => {
   window.addEventListener('keydown', onKey)
   window.addEventListener('scroll', handleScroll, { passive: true })
 })
+
 onUnmounted(() => {
   window.removeEventListener('keydown', onKey)
   window.removeEventListener('scroll', handleScroll)
@@ -330,31 +436,67 @@ watch(() => product.value?.name, (n) => {
 }, { immediate: true })
 
 function addCart() {
-  if (!product.value?.inStock) return
+  if (!inStock.value) return
   validateQty()
-  cart.add(product.value, qty.value)
-  toast.show('Добавлено в корзину')
+  if (cart.add(product.value, qty.value)) {
+    toast.show('Добавлено в корзину', 'success', 3200, { label: 'Открыть →', to: '/cart' })
+  }
 }
+
 function toggleFav() {
   if (!product.value) return
   const added = fav.toggle(product.value)
-  toast.show(added ? 'В избранном' : 'Убрано')
+  toast.show(
+    added ? 'В избранном' : 'Убрано из избранного',
+    'success',
+    2600,
+    added ? { label: 'Перейти →', to: '/favorites' } : null
+  )
 }
+
+function toggleCompare() {
+  if (!product.value) return
+  const { added, replacedName } = compare.toggleWithInfo(product.value.id)
+  if (!added) {
+    toast.show('Убрано из сравнения')
+    return
+  }
+  const msg = replacedName
+    ? `Добавлено к сравнению (заменён «${replacedName}»)`
+    : `В сравнении (${compare.ids.length}/3)`
+  toast.show(msg, 'success', 3500, { label: 'Сравнить →', to: '/compare' })
+}
+
 function submitReview() {
-  if (!user.isLoggedIn) { toast.show('Нужна авторизация', 'error'); return }
-  if (!reviewText.value.trim()) { toast.show('Напишите текст', 'error'); return }
+  reviewError.value = ''
+  if (!user.isLoggedIn) {
+    reviewError.value = 'Нужна авторизация'
+    toast.show(reviewError.value, 'error')
+    return
+  }
+  const text = reviewText.value.trim()
+  if (text.length < 3) {
+    reviewError.value = 'Напишите хотя бы 3 символа'
+    return
+  }
+  if (text.length > 1000) {
+    reviewError.value = 'Максимум 1000 символов'
+    return
+  }
+
   products.addReview(product.value.id, {
     author: user.user.login,
     rating: reviewRating.value,
-    text: reviewText.value.trim()
+    text
   })
   reviewText.value = ''
   reviewRating.value = 5
   toast.show('Отзыв добавлен')
 }
+
 function removeReview(reviewId) {
-  if (!confirm('Удалить отзыв?')) return
   products.deleteReview(product.value.id, reviewId)
+  confirmDeleteId.value = null
   toast.show('Отзыв удалён')
 }
 </script>
@@ -400,15 +542,13 @@ function removeReview(reviewId) {
   overflow: hidden;
   padding: 0;
   background: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 .thumb.on { border-color: var(--accent); }
-.thumb:hover { border-color: var(--border-strong); }
-.thumb img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  display: block;
-}
+.thumb img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.thumb-fallback { font-size: 1.1rem; }
 
 .gallery {
   position: relative;
@@ -425,12 +565,9 @@ function removeReview(reviewId) {
   display: block;
   background: #fff;
   min-height: 220px;
+  cursor: zoom-in;
 }
-.gallery .big {
-  aspect-ratio: 3 / 2;
-  min-height: 220px;
-  background: #fff;
-}
+.gallery .big { aspect-ratio: 3 / 2; min-height: 220px; background: #fff; }
 .nav-btn {
   position: absolute;
   top: 50%;
@@ -467,7 +604,6 @@ function removeReview(reviewId) {
   box-shadow: 2px 2px 0 var(--border-strong);
 }
 .zoom-btn:hover { background: var(--mark); color: #0c0c0c; }
-.gallery .photo { cursor: zoom-in; }
 .zoom-overlay {
   position: fixed;
   inset: 0;
@@ -505,12 +641,7 @@ function removeReview(reviewId) {
 
 @media (max-width: 768px) {
   .gallery-wrap { grid-template-columns: 1fr; }
-  .thumbs-col {
-    flex-direction: row;
-    max-height: none;
-    overflow-x: auto;
-    order: 2;
-  }
+  .thumbs-col { flex-direction: row; max-height: none; overflow-x: auto; order: 2; }
   .gallery { order: 1; }
   .thumb { width: 64px; height: 48px; flex-shrink: 0; }
 }
@@ -528,9 +659,7 @@ function removeReview(reviewId) {
   box-shadow: var(--shadow);
 }
 .info h1 { margin-bottom: 16px; }
-.price-block {
-  display: flex; align-items: baseline; gap: 12px; margin-bottom: 16px;
-}
+.price-block { display: flex; align-items: baseline; gap: 12px; margin-bottom: 16px; }
 .price { font-size: 2rem; font-weight: 800; color: var(--text); }
 .old { text-decoration: line-through; color: var(--text-dim); }
 .disc {
@@ -539,11 +668,20 @@ function removeReview(reviewId) {
 }
 .desc { margin-bottom: 8px; }
 .details { color: var(--text-muted); font-size: 0.95rem; margin-bottom: 16px; }
-.stock { font-weight: 600; color: var(--accent); margin-bottom: 20px; }
+.stock { font-weight: 600; color: var(--accent); margin-bottom: 12px; }
 .stock.out { color: var(--warning); }
+.in-cart-note {
+  margin-bottom: 16px;
+  padding: 8px 12px;
+  background: var(--accent-soft);
+  border: 1.5px solid var(--accent);
+  border-radius: var(--radius-sm);
+  font-size: 0.88rem;
+}
+.in-cart-note a { color: var(--accent); font-weight: 700; }
 .qty-row {
   display: flex; align-items: center; gap: 6px;
-  margin-bottom: 20px; max-width: 140px;
+  margin-bottom: 18px; max-width: 140px;
 }
 .qty-row button {
   width: 36px; height: 36px; border-radius: var(--radius-sm);
@@ -551,7 +689,19 @@ function removeReview(reviewId) {
   color: var(--text);
 }
 .qty-row input { text-align: center; padding: 8px; }
-.actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.btn-icon { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.btn-icon.active { background: var(--mark); color: #0c0c0c; border-color: var(--border-strong); }
+.ico {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ico.filled { fill: var(--accent); stroke: var(--accent); }
 
 .specs-section {
   background: var(--bg-card);
@@ -613,6 +763,7 @@ function removeReview(reviewId) {
 .big-score { display: flex; flex-direction: column; align-items: center; text-align: center; }
 .big-score .num { font-size: 2.2rem; font-weight: 800; font-family: var(--font-display); line-height: 1; }
 .big-score .stars { color: var(--warning); font-size: 1.1rem; margin: 4px 0; }
+.big-score .stars .off { opacity: 0.25; }
 .big-score .count { font-size: 0.78rem; color: var(--text-dim); }
 .rating-bars { display: flex; flex-direction: column; gap: 4px; }
 .r-bar-row { display: flex; align-items: center; gap: 8px; font-size: 0.78rem; font-weight: 700; }
@@ -631,10 +782,29 @@ function removeReview(reviewId) {
   background: var(--bg-card); border: 1.5px solid var(--border);
   border-radius: var(--radius); padding: 20px; margin-bottom: 24px;
 }
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
 .stars { margin-bottom: 12px; }
 .star { font-size: 1.6rem; color: var(--text-dim); padding: 0 2px; }
 .star.on { color: var(--warning); }
 .review-form textarea { margin-bottom: 12px; resize: vertical; }
+.review-form-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.char-count { font-size: 0.78rem; color: var(--text-dim); }
+.rev-err { margin-top: 8px; color: var(--danger); font-size: 0.85rem; font-weight: 600; }
 .list { display: flex; flex-direction: column; gap: 12px; }
 .review {
   background: var(--bg-card); border: 1.5px solid var(--border);
@@ -642,12 +812,13 @@ function removeReview(reviewId) {
 }
 .rh { display: flex; justify-content: space-between; margin-bottom: 6px; }
 .rr { color: var(--warning); }
-.del-rev {
-  margin-top: 10px; font-size: 0.8rem; color: var(--danger); font-weight: 600;
-}
+.rev-admin { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+.confirm-text { font-size: 0.8rem; color: var(--text-muted); font-weight: 600; }
+.del-rev { font-size: 0.8rem; color: var(--danger); font-weight: 700; }
 .del-rev:hover { text-decoration: underline; }
+.cancel-rev { font-size: 0.8rem; color: var(--text-muted); font-weight: 600; }
+.cancel-rev:hover { color: var(--text); }
 
-/* Sticky Buy Bar */
 .sticky-buy-bar {
   position: fixed;
   bottom: 0;
@@ -659,12 +830,7 @@ function removeReview(reviewId) {
   box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.15);
   padding: 10px 0;
 }
-.sbb-inner {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 16px;
-}
+.sbb-inner { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
 .sbb-info { display: flex; align-items: center; gap: 12px; }
 .sbb-img { width: 44px; height: 32px; object-fit: contain; background: #fff; border: 1px solid var(--border); border-radius: 2px; }
 .sbb-price { display: block; font-weight: 800; font-size: 1.05rem; color: var(--accent); }

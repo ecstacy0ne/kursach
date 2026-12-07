@@ -10,16 +10,16 @@
           <button type="button" class="btn btn-secondary btn-small filters-btn" @click="filtersOpen = true">
             Фильтры <span v-if="activeFiltersCount" class="badge-count">{{ activeFiltersCount }}</span>
           </button>
-          
-          <!-- Кастомный дропдаун сортировки вместо системного select -->
+
+          <!-- Кастомный дропдаун сортировки -->
           <div class="custom-sort" ref="sortRef">
             <button type="button" class="sort-trigger" @click="sortOpen = !sortOpen">
               {{ currentSortLabel }}
             </button>
             <Transition name="fade">
               <ul v-if="sortOpen" class="sort-menu">
-                <li 
-                  v-for="opt in sortOptions" 
+                <li
+                  v-for="opt in sortOptions"
                   :key="opt.value"
                   :class="{ active: sortBy === opt.value }"
                   @click="selectSort(opt.value)"
@@ -29,16 +29,15 @@
               </ul>
             </Transition>
           </div>
-
         </div>
       </div>
 
       <!-- Плашки активных фильтров -->
       <div v-if="activeFilterChips.length" class="active-chips">
-        <button 
-          v-for="chip in activeFilterChips" 
-          :key="chip.key + chip.value" 
-          type="button" 
+        <button
+          v-for="chip in activeFilterChips"
+          :key="chip.key + '-' + chip.value"
+          type="button"
           class="active-chip"
           @click="chip.remove"
         >
@@ -143,7 +142,6 @@
               <span>—</span>
               <input type="number" v-model.number="priceMax" min="0" placeholder="до" />
             </div>
-            <!-- Быстрые ценовые пресеты -->
             <div class="price-presets">
               <button type="button" class="preset-btn" @click="setPrice(0, 5000)">до 5к</button>
               <button type="button" class="preset-btn" @click="setPrice(5000, 15000)">5к–15к</button>
@@ -169,7 +167,9 @@
           <div v-else class="empty-state">
             <div class="emoji">⌕</div>
             <p>Ничего не нашлось по выбранным параметрам</p>
-            <button type="button" class="btn btn-secondary btn-small" style="margin-top:14px" @click="reset">Сбросить фильтры</button>
+            <button type="button" class="btn btn-secondary btn-small" style="margin-top:14px" @click="reset">
+              Сбросить фильтры
+            </button>
           </div>
           <div class="pag" v-if="totalPages > 1">
             <button type="button" class="pb" :disabled="currentPage <= 1" @click="currentPage--">←</button>
@@ -184,12 +184,13 @@
 
 <script setup>
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import ProductCard from '../components/ProductCard.vue'
 import categories from '../data/categories.json'
 import { useProductsStore, useCartStore } from '../stores'
 
 const route = useRoute()
+const router = useRouter()
 const productsStore = useProductsStore()
 const cartStore = useCartStore()
 
@@ -210,7 +211,6 @@ const itemsPerPage = 8
 const searchQ = ref('')
 const filtersOpen = ref(false)
 
-// Логика кастомной сортировки
 const sortBy = ref('default')
 const sortOpen = ref(false)
 const sortRef = ref(null)
@@ -224,7 +224,7 @@ const sortOptions = [
 ]
 
 const currentSortLabel = computed(() => {
-  return sortOptions.find(o => o.value === sortBy.value)?.label || 'По умолчанию'
+  return sortOptions.find((o) => o.value === sortBy.value)?.label || 'По умолчанию'
 })
 
 function selectSort(val) {
@@ -232,7 +232,6 @@ function selectSort(val) {
   sortOpen.value = false
 }
 
-// Закрытие дропдауна при клике вне его
 function closeSortDropdown(e) {
   if (sortRef.value && !sortRef.value.contains(e.target)) {
     sortOpen.value = false
@@ -246,7 +245,6 @@ onUnmounted(() => {
   document.removeEventListener('click', closeSortDropdown)
   document.body.style.overflow = ''
 })
-
 
 const catProducts = computed(() => {
   if (!selectedCategory.value) return productsStore.products
@@ -291,8 +289,17 @@ function setPrice(min, max) {
   priceMax.value = max
 }
 
+function clearSearchQuery() {
+  searchQ.value = ''
+  if (!route.query.q) return
+  const nextQuery = { ...route.query }
+  delete nextQuery.q
+  router.replace({ path: '/catalog', query: nextQuery })
+}
+
 const activeFiltersCount = computed(() => {
   let count = 0
+  if (searchQ.value.trim()) count++
   if (selectedCategory.value) count++
   count += filterConnection.value.length
   count += filterDpi.value.length
@@ -301,7 +308,7 @@ const activeFiltersCount = computed(() => {
   count += filterMic.value.length
   count += filterPadSize.value.length
   count += filterSurface.value.length
-  if (priceMin.value > 0 || priceMax.value < 100000) count++
+  if ((Number(priceMin.value) || 0) > 0 || (priceMax.value !== '' && Number(priceMax.value) < 100000)) count++
   if (onlyInStock.value) count++
   if (onlySale.value) count++
   return count
@@ -309,33 +316,108 @@ const activeFiltersCount = computed(() => {
 
 const activeFilterChips = computed(() => {
   const chips = []
+  if (searchQ.value.trim()) {
+    chips.push({
+      key: 'q',
+      value: searchQ.value.trim(),
+      label: `«${searchQ.value.trim()}»`,
+      remove: clearSearchQuery
+    })
+  }
   if (selectedCategory.value) {
     const c = categories.find((x) => x.id === selectedCategory.value)
-    chips.push({ key: 'cat', label: c ? c.name : selectedCategory.value, remove: () => { selectedCategory.value = '' } })
+    chips.push({
+      key: 'cat',
+      value: selectedCategory.value,
+      label: c ? c.name : selectedCategory.value,
+      remove: () => { selectedCategory.value = '' }
+    })
   }
   filterConnection.value.forEach((v) => {
-    chips.push({ key: 'conn', label: connectionLabel(v), remove: () => { filterConnection.value = filterConnection.value.filter(x => x !== v) } })
+    chips.push({
+      key: 'conn',
+      value: v,
+      label: connectionLabel(v),
+      remove: () => { filterConnection.value = filterConnection.value.filter((x) => x !== v) }
+    })
   })
   filterDpi.value.forEach((v) => {
-    chips.push({ key: 'dpi', label: `${v} DPI`, remove: () => { filterDpi.value = filterDpi.value.filter(x => x !== v) } })
+    chips.push({
+      key: 'dpi',
+      value: v,
+      label: `${v} DPI`,
+      remove: () => { filterDpi.value = filterDpi.value.filter((x) => x !== v) }
+    })
+  })
+  filterLayout.value.forEach((v) => {
+    chips.push({
+      key: 'layout',
+      value: v,
+      label: layoutLabel(v),
+      remove: () => { filterLayout.value = filterLayout.value.filter((x) => x !== v) }
+    })
   })
   filterSwitch.value.forEach((v) => {
-    chips.push({ key: 'sw', label: switchLabel(v), remove: () => { filterSwitch.value = filterSwitch.value.filter(x => x !== v) } })
+    chips.push({
+      key: 'sw',
+      value: v,
+      label: switchLabel(v),
+      remove: () => { filterSwitch.value = filterSwitch.value.filter((x) => x !== v) }
+    })
   })
-  if (priceMin.value > 0 || priceMax.value < 100000) {
-    chips.push({ key: 'price', label: `${priceMin.value || 0}–${priceMax.value} ₽`, remove: () => { priceMin.value = 0; priceMax.value = 100000 } })
+  filterMic.value.forEach((v) => {
+    chips.push({
+      key: 'mic',
+      value: v,
+      label: micLabel(v),
+      remove: () => { filterMic.value = filterMic.value.filter((x) => x !== v) }
+    })
+  })
+  filterPadSize.value.forEach((v) => {
+    chips.push({
+      key: 'pad',
+      value: v,
+      label: v,
+      remove: () => { filterPadSize.value = filterPadSize.value.filter((x) => x !== v) }
+    })
+  })
+  filterSurface.value.forEach((v) => {
+    chips.push({
+      key: 'surf',
+      value: v,
+      label: surfaceLabel(v),
+      remove: () => { filterSurface.value = filterSurface.value.filter((x) => x !== v) }
+    })
+  })
+  if ((Number(priceMin.value) || 0) > 0 || (priceMax.value !== '' && Number(priceMax.value) < 100000)) {
+    chips.push({
+      key: 'price',
+      value: `${priceMin.value}-${priceMax.value}`,
+      label: `${Number(priceMin.value) || 0}–${priceMax.value === '' ? 100000 : priceMax.value} ₽`,
+      remove: () => { priceMin.value = 0; priceMax.value = 100000 }
+    })
   }
   if (onlyInStock.value) {
-    chips.push({ key: 'stock', label: 'В наличии', remove: () => { onlyInStock.value = false } })
+    chips.push({
+      key: 'stock',
+      value: '1',
+      label: 'В наличии',
+      remove: () => { onlyInStock.value = false }
+    })
   }
   if (onlySale.value) {
-    chips.push({ key: 'sale', label: 'Со скидкой', remove: () => { onlySale.value = false } })
+    chips.push({
+      key: 'sale',
+      value: '1',
+      label: 'Со скидкой',
+      remove: () => { onlySale.value = false }
+    })
   }
   return chips
 })
 
 const pageTitle = computed(() => {
-  if (searchQ.value) return `«${searchQ.value}»`
+  if (searchQ.value.trim()) return `«${searchQ.value.trim()}»`
   if (selectedCategory.value) {
     const c = categories.find((x) => x.id === selectedCategory.value)
     return c ? c.name : 'Каталог'
@@ -343,7 +425,10 @@ const pageTitle = computed(() => {
   return 'Каталог'
 })
 
-function finalPrice(p) { return cartStore.discountedPrice(p) }
+function finalPrice(p) {
+  return cartStore.discountedPrice(p)
+}
+
 function plural(n) {
   const m = n % 100
   if (m >= 11 && m <= 14) return 'товаров'
@@ -366,9 +451,11 @@ watch(selectedCategory, () => {
 const filtered = computed(() => {
   let list = [...productsStore.products]
 
-  if (searchQ.value) {
-    const q = searchQ.value.toLowerCase()
-    list = list.filter((p) => p.name.toLowerCase().includes(q) || p.sku?.includes(q))
+  if (searchQ.value.trim()) {
+    const q = searchQ.value.trim().toLowerCase()
+    list = list.filter(
+      (p) => String(p.name || '').toLowerCase().includes(q) || String(p.sku || '').toLowerCase().includes(q)
+    )
   }
 
   if (selectedCategory.value) {
@@ -397,23 +484,27 @@ const filtered = computed(() => {
     list = list.filter((p) => filterSurface.value.includes(p.surface))
   }
 
+  const minP = Number(priceMin.value) || 0
+  const maxP = priceMax.value === '' || priceMax.value == null ? 999999 : Number(priceMax.value)
   list = list.filter((p) => {
     const pr = finalPrice(p)
-    return pr >= (priceMin.value || 0) && pr <= (priceMax.value || 999999)
+    return pr >= minP && pr <= maxP
   })
 
-  if (onlySale.value) list = list.filter((p) => p.discount > 0)
-  if (onlyInStock.value) list = list.filter((p) => p.inStock)
+  if (onlySale.value) list = list.filter((p) => Number(p.discount) > 0)
+  if (onlyInStock.value) list = list.filter((p) => p.inStock !== false)
 
   list.sort((a, b) => {
-    if (a.inStock !== b.inStock) {
-      return Number(b.inStock) - Number(a.inStock)
+    const aIn = a.inStock !== false
+    const bIn = b.inStock !== false
+    if (aIn !== bIn) {
+      return Number(bIn) - Number(aIn)
     }
     switch (sortBy.value) {
       case 'price-asc': return finalPrice(a) - finalPrice(b)
       case 'price-desc': return finalPrice(b) - finalPrice(a)
-      case 'name': return a.name.localeCompare(b.name, 'ru')
-      case 'rating': return b.rating - a.rating
+      case 'name': return String(a.name || '').localeCompare(String(b.name || ''), 'ru')
+      case 'rating': return (Number(b.rating) || 0) - (Number(a.rating) || 0)
       default: return 0
     }
   })
@@ -432,11 +523,15 @@ watch(filtersOpen, (v) => {
   document.body.style.overflow = v ? 'hidden' : ''
 })
 
-watch(() => route.query, () => {
-  searchQ.value = (route.query.q || '').toString()
-  onlySale.value = route.query.sale === '1'
-  if (route.query.category) selectedCategory.value = String(route.query.category)
-}, { immediate: true })
+watch(
+  () => route.query,
+  () => {
+    searchQ.value = (route.query.q || '').toString()
+    onlySale.value = route.query.sale === '1'
+    selectedCategory.value = route.query.category ? String(route.query.category) : ''
+  },
+  { immediate: true }
+)
 
 function reset() {
   selectedCategory.value = ''
@@ -454,6 +549,9 @@ function reset() {
   sortBy.value = 'default'
   searchQ.value = ''
   currentPage.value = 1
+  if (Object.keys(route.query).length) {
+    router.replace({ path: '/catalog' })
+  }
 }
 </script>
 
@@ -517,7 +615,7 @@ function reset() {
   color: var(--text);
   cursor: pointer;
   border-radius: 4px;
-  transition: background var(--transition);
+  transition: background-color var(--transition);
 }
 .sort-menu li:hover {
   background: var(--bg-muted);
@@ -528,9 +626,13 @@ function reset() {
   font-weight: 600;
 }
 
-.fade-enter-active, .fade-leave-active { transition: opacity 0.15s, transform 0.15s; }
-.fade-enter-from, .fade-leave-to { opacity: 0; transform: translateY(-5px); }
-
+.fade-enter-active, .fade-leave-active {
+  transition: opacity 0.15s, transform 0.15s;
+}
+.fade-enter-from, .fade-leave-to {
+  opacity: 0;
+  transform: translateY(-5px);
+}
 
 .active-chips {
   display: flex;
@@ -602,7 +704,6 @@ function reset() {
 }
 .fg h3.mt { margin-top: 18px; }
 
-/* Обновленные фильтр-чипсы */
 .chip {
   display: inline-flex;
   padding: 6px 12px;
@@ -614,7 +715,7 @@ function reset() {
   color: var(--text-muted);
   margin: 0 6px 6px 0;
   cursor: pointer;
-  transition: all var(--transition);
+  transition: border-color var(--transition), color var(--transition), background-color var(--transition);
 }
 .chip:hover {
   border-color: var(--border-strong);
@@ -632,9 +733,9 @@ function reset() {
   gap: 8px;
   margin-bottom: 10px;
 }
-.prices input { 
-  padding: 8px 12px; 
-  font-size: 0.85rem; 
+.prices input {
+  padding: 8px 12px;
+  font-size: 0.85rem;
   box-shadow: none;
 }
 .prices span { color: var(--text-dim); }
@@ -670,7 +771,6 @@ function reset() {
 }
 .check input { width: auto; accent-color: var(--accent); }
 
-/* Пагинация */
 .pag {
   display: flex;
   align-items: center;
@@ -693,8 +793,8 @@ function reset() {
   justify-content: center;
   box-shadow: var(--shadow);
 }
-.pb:hover:not(:disabled) { 
-  border-color: var(--border-strong); 
+.pb:hover:not(:disabled) {
+  border-color: var(--border-strong);
   background: var(--bg-muted);
 }
 .pb:disabled { opacity: 0.4; cursor: not-allowed; box-shadow: none; }

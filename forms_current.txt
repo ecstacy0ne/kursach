@@ -1,0 +1,2186 @@
+﻿=== src/pages/Login.vue ===
+<template>
+  <main class="page auth">
+    <div class="box">
+      <h1>Р’С…РѕРґ</h1>
+      <form @submit.prevent="onSubmit" class="form">
+        <div class="field">
+          <label>Р›РѕРіРёРЅ РёР»Рё Email</label>
+          <input
+            v-model="form.login"
+            type="text"
+            required
+            autocomplete="username"
+            placeholder="admin РёР»Рё email@example.ru"
+          />
+        </div>
+        <div class="field">
+          <label>РџР°СЂРѕР»СЊ</label>
+          <input
+            v-model="form.password"
+            type="password"
+            required
+            autocomplete="current-password"
+          />
+        </div>
+        <p v-if="error" class="err">{{ error }}</p>
+        <button type="submit" class="btn btn-primary btn-block">Р’РѕР№С‚Рё</button>
+      </form>
+      <p class="hint">
+        РќРµС‚ Р°РєРєР°СѓРЅС‚Р°?
+        <router-link
+          :to="{ path: '/register', query: route.query.redirect ? { redirect: route.query.redirect } : undefined }"
+        >
+          Р РµРіРёСЃС‚СЂР°С†РёСЏ
+        </router-link>
+      </p>
+      <p class="demo">Р”РµРјРѕ-Р°РґРјРёРЅ: admin (РёР»Рё admin@seliver.ru) / admin123</p>
+    </div>
+  </main>
+</template>
+
+<script setup>
+import { reactive, ref } from 'vue'
+import { useRouter, useRoute } from 'vue-router'
+import { useUserStore, useToastStore } from '../stores'
+
+const userStore = useUserStore()
+const toast = useToastStore()
+const router = useRouter()
+const route = useRoute()
+const form = reactive({ login: '', password: '' })
+const error = ref('')
+
+function safeRedirect() {
+  const r = route.query.redirect
+  if (typeof r === 'string' && r.startsWith('/') && !r.startsWith('//')) {
+    return r
+  }
+  return '/profile'
+}
+
+function onSubmit() {
+  error.value = ''
+  const res = userStore.login(form.login, form.password)
+  if (!res.ok) {
+    error.value = res.error
+    return
+  }
+  toast.show('РЎ РІРѕР·РІСЂР°С‰РµРЅРёРµРј')
+  router.push(safeRedirect())
+}
+</script>
+
+<style scoped>
+.auth {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: calc(100vh - 200px);
+  padding: 32px 16px;
+}
+.box {
+  width: 100%;
+  max-width: 400px;
+  background: var(--bg-card);
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius);
+  box-shadow: 6px 6px 0 var(--border-strong);
+  padding: 28px 24px;
+}
+.box h1 {
+  font-family: var(--font-display);
+  font-weight: 800;
+  margin-bottom: 14px;
+  letter-spacing: -0.03em;
+}
+.hint {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  margin-top: 18px;
+  text-align: center;
+}
+.hint a {
+  color: var(--accent);
+  font-weight: 700;
+}
+.form { display: flex; flex-direction: column; gap: 12px; }
+.field label {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-bottom: 6px;
+  color: var(--text-dim);
+}
+.err {
+  color: var(--danger);
+  font-weight: 600;
+  font-size: 0.88rem;
+}
+.demo {
+  margin-top: 14px;
+  padding: 10px 12px;
+  background: var(--mark);
+  color: #0c0c0c;
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+</style>
+=== src/pages/Checkout.vue ===
+<template>
+  <main class="page">
+    <div class="container narrow">
+      <h1 class="page-title">РћС„РѕСЂРјР»РµРЅРёРµ Р·Р°РєР°Р·Р°</h1>
+
+      <div v-if="!cart.items.length && !receipt" class="empty-state">
+        <p>РљРѕСЂР·РёРЅР° РїСѓСЃС‚Р°</p>
+        <router-link to="/catalog" class="btn btn-primary" style="margin-top:16px">Р’ РєР°С‚Р°Р»РѕРі</router-link>
+      </div>
+
+      <template v-if="!receipt && cart.items.length">
+        <div class="step-bar" aria-label="РЁР°РіРё РѕС„РѕСЂРјР»РµРЅРёСЏ">
+          <span class="step on">1 В· РљРѕРЅС‚Р°РєС‚С‹</span>
+          <span class="sep">в†’</span>
+          <span class="step on">2 В· РћРїР»Р°С‚Р°</span>
+          <span class="sep">в†’</span>
+          <span class="step muted">3 В· Р“РѕС‚РѕРІРѕ</span>
+        </div>
+
+        <div v-if="hasOutOfStock" class="block oos-alert">
+          <p>Р’ РєРѕСЂР·РёРЅРµ РµСЃС‚СЊ С‚РѕРІР°СЂС‹, РєРѕС‚РѕСЂС‹С… РЅРµС‚ РІ РЅР°Р»РёС‡РёРё. РЈРґР°Р»РёС‚Рµ РёС… РїРµСЂРµРґ РѕС„РѕСЂРјР»РµРЅРёРµРј Р·Р°РєР°Р·Р°.</p>
+          <router-link to="/cart" class="btn btn-secondary btn-small" style="margin-top: 10px;">Р’РµСЂРЅСѓС‚СЊСЃСЏ РІ РєРѕСЂР·РёРЅСѓ</router-link>
+        </div>
+
+        <form @submit.prevent="submit" class="checkout">
+          <section class="block">
+            <h2>РљРѕРЅС‚Р°РєС‚С‹</h2>
+            <div class="row2">
+              <div class="field"><label>РРјСЏ</label><input v-model="order.firstName" required /></div>
+              <div class="field"><label>Р¤Р°РјРёР»РёСЏ</label><input v-model="order.lastName" required /></div>
+            </div>
+            <div class="row2">
+              <div class="field"><label>Email</label><input v-model="order.email" type="email" required /></div>
+              <div class="field"><label>РўРµР»РµС„РѕРЅ</label><input v-model="order.phone" type="tel" required @input="formatPhone" placeholder="+7 (___) ___-__-__" /></div>
+            </div>
+          </section>
+
+          <section class="block">
+            <h2>Р”РѕСЃС‚Р°РІРєР°</h2>
+            <div class="row2">
+              <div class="field">
+                <label>РЎС‚СЂР°РЅР°</label>
+                <select v-model="order.country" required>
+                  <option v-for="(cities, c) in countries" :key="c" :value="c">{{ c }}</option>
+                  <option value="Р”СЂСѓРіР°СЏ">Р”СЂСѓРіР°СЏ</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Р“РѕСЂРѕРґ</label>
+                <input
+                  v-model="order.city"
+                  list="city-suggestions"
+                  required
+                  placeholder="Р’С‹Р±РµСЂРёС‚Рµ РёР»Рё РІРІРµРґРёС‚Рµ Р»СЋР±РѕР№ РіРѕСЂРѕРґ"
+                />
+                <datalist id="city-suggestions">
+                  <option v-for="c in cityList" :key="c" :value="c" />
+                </datalist>
+              </div>
+            </div>
+            <div class="field">
+              <label>РђРґСЂРµСЃ</label>
+              <input v-model="order.address" required placeholder="РЈР»РёС†Р°, РґРѕРј, РєРІР°СЂС‚РёСЂР°" />
+            </div>
+          </section>
+
+          <section class="block">
+            <div class="block-head-with-badge">
+              <h2>РЎРїРѕСЃРѕР± РѕРїР»Р°С‚С‹</h2>
+              <span v-if="order.paymentMethod === 'card' && cardBrand" class="card-brand-badge" :class="cardBrand.type">
+                {{ cardBrand.label }}
+              </span>
+            </div>
+
+            <div class="pay-methods" role="radiogroup" aria-label="РЎРїРѕСЃРѕР± РѕРїР»Р°С‚С‹">
+              <label class="pay-opt" :class="{ on: order.paymentMethod === 'card' }">
+                <input type="radio" value="card" v-model="order.paymentMethod" hidden />
+                <strong>РљР°СЂС‚РѕР№ РѕРЅР»Р°Р№РЅ</strong>
+                <span>РњРР , Visa, Mastercard</span>
+              </label>
+              <label class="pay-opt" :class="{ on: order.paymentMethod === 'sbp' }">
+                <input type="radio" value="sbp" v-model="order.paymentMethod" hidden />
+                <strong>РЎР‘Рџ</strong>
+                <span>РџРѕ QR-РєРѕРґСѓ Р±РµР· РєРѕРјРёСЃСЃРёРё</span>
+              </label>
+              <label class="pay-opt" :class="{ on: order.paymentMethod === 'cash' }">
+                <input type="radio" value="cash" v-model="order.paymentMethod" hidden />
+                <strong>РџСЂРё РїРѕР»СѓС‡РµРЅРёРё</strong>
+                <span>РљСѓСЂСЊРµСЂСѓ РёР»Рё РІ РџР’Р—</span>
+              </label>
+            </div>
+
+            <template v-if="order.paymentMethod === 'card'">
+              <div class="field">
+                <label>РќРѕРјРµСЂ РєР°СЂС‚С‹</label>
+                <input v-model="order.cardNumber" required maxlength="19" placeholder="XXXX XXXX XXXX XXXX" @input="formatCard" />
+              </div>
+              <div class="row2">
+                <div class="field">
+                  <label>РЎСЂРѕРє РњРњ/Р“Р“</label>
+                  <input v-model="order.expiry" required maxlength="5" placeholder="MM/YY" @input="formatExpiry" />
+                </div>
+                <div class="field">
+                  <label>CVV</label>
+                  <input v-model="order.cvv" required maxlength="3" type="password" @input="formatCvv" />
+                </div>
+              </div>
+            </template>
+            <p v-else-if="order.paymentMethod === 'sbp'" class="pay-note">
+              РЎСЃС‹Р»РєР° Рё QR-РєРѕРґ РЎР‘Рџ Р±СѓРґСѓС‚ СЃС„РѕСЂРјРёСЂРѕРІР°РЅС‹ СЃСЂР°Р·Сѓ РїРѕСЃР»Рµ РїРѕРґС‚РІРµСЂР¶РґРµРЅРёСЏ Р·Р°РєР°Р·Р°.
+            </p>
+            <p v-else class="pay-note">
+              РћРїР»Р°С‚Р° РЅР°Р»РёС‡РЅС‹РјРё РёР»Рё Р±Р°РЅРєРѕРІСЃРєРѕР№ РєР°СЂС‚РѕР№ РїСЂРё РїРѕР»СѓС‡РµРЅРёРё Р·Р°РєР°Р·Р°.
+            </p>
+          </section>
+
+          <section class="block summary">
+            <h2>РС‚РѕРіРѕ</h2>
+            <div class="line"><span>РўРѕРІР°СЂС‹ ({{ cart.count }})</span><span>{{ cart.subtotal.toLocaleString('ru-RU') }} в‚Ѕ</span></div>
+            <div class="line"><span>Р”РѕСЃС‚Р°РІРєР°</span><span>{{ cart.deliveryPrice === 0 ? 'Р‘РµСЃРїР»Р°С‚РЅРѕ' : cart.deliveryPrice + ' в‚Ѕ' }}</span></div>
+            <div class="line total"><span>Рљ РѕРїР»Р°С‚Рµ</span><span>{{ cart.total.toLocaleString('ru-RU') }} в‚Ѕ</span></div>
+            <p v-if="error" class="err">{{ error }}</p>
+            <button type="submit" class="btn btn-primary btn-block" :disabled="hasOutOfStock">
+              {{ order.paymentMethod === 'cash'
+                ? `РћС„РѕСЂРјРёС‚СЊ Р·Р°РєР°Р· РЅР° ${cart.total.toLocaleString('ru-RU')} в‚Ѕ`
+                : `РћРїР»Р°С‚РёС‚СЊ ${cart.total.toLocaleString('ru-RU')} в‚Ѕ` }}
+            </button>
+          </section>
+        </form>
+      </template>
+
+      <div v-if="receipt" class="receipt" id="receipt">
+        <div class="step-bar done">
+          <span class="step muted">1 В· РљРѕРЅС‚Р°РєС‚С‹</span>
+          <span class="sep">в†’</span>
+          <span class="step muted">2 В· РћРїР»Р°С‚Р°</span>
+          <span class="sep">в†’</span>
+          <span class="step on">3 В· Р“РѕС‚РѕРІРѕ</span>
+        </div>
+
+        <div class="order-id-row">
+          <h2>Р—Р°РєР°Р· #{{ receipt.id }} РѕС„РѕСЂРјР»РµРЅ</h2>
+          <button type="button" class="copy-btn" @click="copyOrderId(receipt.id)">
+            {{ copied ? 'вњ“ РЎРєРѕРїРёСЂРѕРІР°РЅРѕ' : 'РљРѕРїРёСЂРѕРІР°С‚СЊ #' }}
+          </button>
+        </div>
+
+        <p class="muted">{{ formatDate(receipt.date) }} В· РћРїР»Р°С‚Р°: {{ paymentLabel(receipt.paymentMethod) }}</p>
+        <ul>
+          <li v-for="item in receipt.items" :key="item.id">
+            {{ item.name }} Г— {{ item.quantity }} вЂ” {{ (cart.discountedPrice(item) * item.quantity).toLocaleString('ru-RU') }} в‚Ѕ
+          </li>
+        </ul>
+        <p class="total">РС‚РѕРіРѕ: {{ receipt.total.toLocaleString('ru-RU') }} в‚Ѕ</p>
+        <p>{{ receipt.firstName }} {{ receipt.lastName }}, {{ receipt.country }}, Рі. {{ receipt.city }}, {{ receipt.address }}</p>
+        <div class="receipt-actions">
+          <button type="button" class="btn btn-secondary" @click="printReceipt">РџРµС‡Р°С‚СЊ С‡РµРєР°</button>
+          <router-link to="/profile" class="btn btn-outline">РњРѕРё Р·Р°РєР°Р·С‹</router-link>
+          <router-link to="/" class="btn btn-primary">РќР° РіР»Р°РІРЅСѓСЋ</router-link>
+        </div>
+      </div>
+    </div>
+  </main>
+</template>
+
+<script setup>
+import { reactive, ref, computed, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
+import { useCartStore, useUserStore, useOrdersStore, useToastStore } from '../stores'
+
+const cart = useCartStore()
+const user = useUserStore()
+const orders = useOrdersStore()
+const toast = useToastStore()
+const router = useRouter()
+
+const error = ref('')
+const receipt = ref(null)
+const copied = ref(false)
+
+const countries = {
+  Р РѕСЃСЃРёСЏ: [
+    'РњРѕСЃРєРІР°', 'РЎР°РЅРєС‚-РџРµС‚РµСЂР±СѓСЂРі', 'РљР°Р·Р°РЅСЊ', 'РќРѕРІРѕСЃРёР±РёСЂСЃРє', 'Р•РєР°С‚РµСЂРёРЅР±СѓСЂРі',
+    'РќРёР¶РЅРёР№ РќРѕРІРіРѕСЂРѕРґ', 'РЎР°РјР°СЂР°', 'РљСЂР°СЃРЅРѕРґР°СЂ', 'Р РѕСЃС‚РѕРІ-РЅР°-Р”РѕРЅСѓ', 'Р’Р»Р°РґРёРІРѕСЃС‚РѕРє'
+  ],
+  Р‘РµР»Р°СЂСѓСЃСЊ: ['РњРёРЅСЃРє', 'Р“РѕРјРµР»СЊ', 'Р‘СЂРµСЃС‚', 'Р“СЂРѕРґРЅРѕ', 'Р’РёС‚РµР±СЃРє'],
+  РљР°Р·Р°С…СЃС‚Р°РЅ: ['РђСЃС‚Р°РЅР°', 'РђР»РјР°С‚С‹', 'РЁС‹РјРєРµРЅС‚', 'РљР°СЂР°РіР°РЅРґР°']
+}
+
+const order = reactive({
+  firstName: '', lastName: '', email: '', phone: '',
+  country: 'Р РѕСЃСЃРёСЏ', city: '', address: '',
+  paymentMethod: 'card',
+  cardNumber: '', expiry: '', cvv: ''
+})
+
+const cityList = computed(() => countries[order.country] || [])
+const hasOutOfStock = computed(() => cart.items.some((i) => !i.inStock))
+
+const cardBrand = computed(() => {
+  const num = order.cardNumber.replace(/\s/g, '')
+  if (num.startsWith('2')) return { type: 'mir', label: 'РњРР ' }
+  if (num.startsWith('4')) return { type: 'visa', label: 'VISA' }
+  if (num.startsWith('5')) return { type: 'mc', label: 'Mastercard' }
+  return null
+})
+
+function paymentLabel(m) {
+  return ({ card: 'РљР°СЂС‚РѕР№ РѕРЅР»Р°Р№РЅ', sbp: 'РЎР‘Рџ', cash: 'РџСЂРё РїРѕР»СѓС‡РµРЅРёРё' })[m] || 'РљР°СЂС‚РѕР№ РѕРЅР»Р°Р№РЅ'
+}
+
+onMounted(() => {
+  if (!user.isLoggedIn) {
+    router.replace({ path: '/login', query: { redirect: '/checkout' } })
+    return
+  }
+  const u = user.user
+  order.firstName = u.firstName || ''
+  order.lastName = u.lastName || ''
+  order.email = u.email || ''
+  order.phone = u.phone || ''
+})
+
+function formatPhone() {
+  let d = order.phone.replace(/\D/g, '')
+  if (!d.length) {
+    order.phone = ''
+    return
+  }
+  if (d.length > 11) d = d.slice(0, 11)
+  if (d.startsWith('8')) d = '7' + d.slice(1)
+  if (!d.startsWith('7')) d = '7' + d
+
+  let f = '+7'
+  if (d.length > 1) f += ' (' + d.slice(1, 4)
+  if (d.length > 4) f += ') ' + d.slice(4, 7)
+  if (d.length > 7) f += '-' + d.slice(7, 9)
+  if (d.length > 9) f += '-' + d.slice(9, 11)
+  order.phone = f
+}
+
+function formatCard() {
+  const d = order.cardNumber.replace(/\D/g, '').slice(0, 16)
+  order.cardNumber = d.replace(/(\d{4})(?=\d)/g, '$1 ').trim()
+}
+
+function formatCvv(e) {
+  order.cvv = e.target.value.replace(/\D/g, '').slice(0, 3)
+}
+
+function formatExpiry() {
+  let d = order.expiry.replace(/\D/g, '').slice(0, 4)
+  if (d.length >= 3) d = d.slice(0, 2) + '/' + d.slice(2)
+  order.expiry = d
+}
+
+function validateCard() {
+  const digits = order.cardNumber.replace(/\s/g, '')
+  if (digits.length !== 16) return 'РќРѕРјРµСЂ РєР°СЂС‚С‹ вЂ” 16 С†РёС„СЂ'
+  if (!/^\d{2}\/\d{2}$/.test(order.expiry)) return 'Р¤РѕСЂРјР°С‚ СЃСЂРѕРєР° РњРњ/Р“Р“'
+  const [mm, yy] = order.expiry.split('/').map(Number)
+  if (mm < 1 || mm > 12) return 'РќРµРІРµСЂРЅС‹Р№ РјРµСЃСЏС†'
+  const now = new Date()
+  const cy = now.getFullYear() % 100
+  const cm = now.getMonth() + 1
+  if (yy < cy || (yy === cy && mm < cm)) return 'РљР°СЂС‚Р° РїСЂРѕСЃСЂРѕС‡РµРЅР°'
+  if (order.cvv.length !== 3) return 'CVV вЂ” 3 С†РёС„СЂС‹'
+  return null
+}
+
+async function copyOrderId(id) {
+  try {
+    await navigator.clipboard.writeText(String(id))
+    copied.value = true
+    toast.show('РќРѕРјРµСЂ Р·Р°РєР°Р·Р° СЃРєРѕРїРёСЂРѕРІР°РЅ')
+    setTimeout(() => { copied.value = false }, 2000)
+  } catch {
+    toast.show('РќРµ СѓРґР°Р»РѕСЃСЊ СЃРєРѕРїРёСЂРѕРІР°С‚СЊ РЅРѕРјРµСЂ', 'error')
+  }
+}
+
+function submit() {
+  error.value = ''
+  if (!cart.items.length) { error.value = 'РљРѕСЂР·РёРЅР° РїСѓСЃС‚Р°'; return }
+  if (hasOutOfStock.value) { error.value = 'Р’ РєРѕСЂР·РёРЅРµ РµСЃС‚СЊ РѕС‚СЃСѓС‚СЃС‚РІСѓСЋС‰РёРµ С‚РѕРІР°СЂС‹'; return }
+
+  const firstName = order.firstName.trim()
+  const lastName = order.lastName.trim()
+  const email = order.email.trim()
+  const city = order.city.trim()
+  const address = order.address.trim()
+  const phoneDigits = order.phone.replace(/\D/g, '')
+
+  if (!firstName || !lastName) { error.value = 'РЈРєР°Р¶РёС‚Рµ РёРјСЏ Рё С„Р°РјРёР»РёСЋ'; return }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { error.value = 'РќРµРєРѕСЂСЂРµРєС‚РЅС‹Р№ email'; return }
+  if (phoneDigits.length !== 11) { error.value = 'РўРµР»РµС„РѕРЅ вЂ” 11 С†РёС„СЂ'; return }
+  if (!order.country || !city || !address) { error.value = 'Р—Р°РїРѕР»РЅРёС‚Рµ Р°РґСЂРµСЃ РґРѕСЃС‚Р°РІРєРё'; return }
+
+  if (order.paymentMethod === 'card') {
+    const err = validateCard()
+    if (err) { error.value = err; return }
+  }
+
+  const newOrder = {
+    id: Date.now(),
+    userId: user.user.id,
+    status: 'new',
+    paymentMethod: order.paymentMethod,
+    firstName,
+    lastName,
+    email,
+    phone: order.phone.trim(),
+    country: order.country,
+    city,
+    address,
+    items: JSON.parse(JSON.stringify(cart.items)),
+    subtotal: cart.subtotal,
+    delivery: cart.deliveryPrice,
+    total: cart.total,
+    date: new Date().toISOString()
+  }
+  orders.add(newOrder)
+  cart.clear()
+  receipt.value = newOrder
+  toast.show('Р—Р°РєР°Р· РѕС„РѕСЂРјР»РµРЅ')
+}
+
+function formatDate(iso) {
+  try { return new Date(iso).toLocaleString('ru-RU') } catch { return iso }
+}
+
+function printReceipt() {
+  window.print()
+}
+</script>
+
+<style scoped>
+.narrow { max-width: 640px; }
+.step-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 0.85rem;
+}
+.step.on { color: #0c0c0c; background: var(--mark); border: 2px solid var(--border-strong); padding: 4px 10px; border-radius: var(--radius-sm); }
+.step.muted { color: var(--text-dim); }
+.sep { color: var(--text-dim); }
+.checkout { display: flex; flex-direction: column; gap: 16px; }
+.block {
+  background: var(--bg-card);
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius);
+  padding: 20px;
+  box-shadow: var(--shadow);
+}
+.oos-alert {
+  margin-bottom: 16px;
+  border-color: var(--danger);
+  color: var(--danger);
+  font-weight: 600;
+}
+.block h2 { font-size: 1.05rem; margin-bottom: 12px; }
+.block-head-with-badge {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 14px;
+}
+.block-head-with-badge h2 { margin-bottom: 0; }
+.card-brand-badge {
+  font-size: 0.75rem;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 2px;
+  border: 1.5px solid var(--border-strong);
+}
+.card-brand-badge.mir { background: #0079c2; color: #fff; }
+.card-brand-badge.visa { background: #1a1f71; color: #fff; }
+.card-brand-badge.mc { background: #eb001b; color: #fff; }
+
+.pay-methods {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.pay-opt {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 12px;
+  border: 2px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+  cursor: pointer;
+  transition: all var(--transition);
+}
+.pay-opt strong { font-size: 0.88rem; color: var(--text); }
+.pay-opt span { font-size: 0.75rem; color: var(--text-dim); }
+.pay-opt:hover { border-color: var(--border-strong); }
+.pay-opt.on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: 2px 2px 0 var(--border-strong);
+}
+.pay-note {
+  font-size: 0.88rem;
+  color: var(--text-muted);
+  padding: 10px 12px;
+  background: var(--bg-muted);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+}
+
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+.field { margin-bottom: 10px; }
+.field label {
+  display: block; font-size: 0.78rem; font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.04em;
+  color: var(--text-dim); margin-bottom: 4px;
+}
+.line { display: flex; justify-content: space-between; margin-bottom: 8px; color: var(--text-muted); }
+.line.total { font-weight: 800; font-size: 1.15rem; color: var(--text); border-top: 2px solid var(--border-strong); padding-top: 10px; margin-top: 8px; }
+.err { color: var(--danger); margin: 8px 0; font-size: 0.9rem; font-weight: 600; }
+
+.receipt {
+  margin-top: 8px;
+  background: var(--bg-card);
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius);
+  padding: 28px;
+  box-shadow: 6px 6px 0 var(--accent);
+}
+.order-id-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.copy-btn {
+  font-size: 0.8rem;
+  font-weight: 700;
+  padding: 4px 8px;
+  background: var(--bg-muted);
+  border: 1.5px solid var(--border);
+  border-radius: 3px;
+  color: var(--text);
+}
+.copy-btn:hover { background: var(--mark); color: #0c0c0c; }
+.receipt .muted { color: var(--text-muted); margin-bottom: 16px; }
+.receipt ul { list-style: none; margin-bottom: 12px; }
+.receipt li { padding: 6px 0; border-bottom: 1px solid var(--bg-muted); font-size: 0.95rem; }
+.receipt .total { font-weight: 800; margin: 12px 0; font-size: 1.2rem; }
+.receipt-actions { display: flex; gap: 10px; margin-top: 20px; flex-wrap: wrap; }
+
+@media print {
+  :global(.header),
+  :global(.footer),
+  :global(.toast-container),
+  .page-title,
+  .checkout,
+  .receipt-actions,
+  nav,
+  .step-bar,
+  .copy-btn {
+    display: none !important;
+  }
+  .receipt { border: none; box-shadow: none; }
+}
+
+@media (max-width: 560px) {
+  .row2, .pay-methods { grid-template-columns: 1fr; }
+}
+</style>
+=== src/pages/Profile.vue ===
+<template>
+  <main class="page profile">
+    <div class="container">
+      <h1 class="page-title">Р›РёС‡РЅС‹Р№ РєР°Р±РёРЅРµС‚</h1>
+
+      <div class="grid" v-if="userStore.user">
+        <section class="card panel">
+          <h2>РџСЂРѕС„РёР»СЊ</h2>
+
+          <form v-if="isEditing" @submit.prevent="saveProfile" class="edit-form">
+            <div class="field">
+              <label>РРјСЏ</label>
+              <input v-model="editForm.firstName" type="text" />
+            </div>
+            <div class="field">
+              <label>Р¤Р°РјРёР»РёСЏ</label>
+              <input v-model="editForm.lastName" type="text" />
+            </div>
+            <div class="field">
+              <label>РўРµР»РµС„РѕРЅ</label>
+              <input v-model="editForm.phone" type="tel" />
+            </div>
+            <div class="btn-group">
+              <button type="submit" class="btn btn-primary btn-small">РЎРѕС…СЂР°РЅРёС‚СЊ</button>
+              <button type="button" class="btn btn-outline btn-small" @click="isEditing = false">РћС‚РјРµРЅР°</button>
+            </div>
+          </form>
+
+          <div v-else>
+            <div class="row"><span>Р›РѕРіРёРЅ</span><strong>{{ userStore.user.login }}</strong></div>
+            <div class="row"><span>Email</span><strong>{{ userStore.user.email }}</strong></div>
+            <div class="row"><span>РўРµР»РµС„РѕРЅ</span><strong>{{ userStore.user.phone || 'вЂ”' }}</strong></div>
+            <div class="row">
+              <span>РРјСЏ</span>
+              <strong>{{ [userStore.user.firstName, userStore.user.lastName].filter(Boolean).join(' ') || 'вЂ”' }}</strong>
+            </div>
+            <button type="button" class="btn btn-secondary btn-block" style="margin-top: 14px;" @click="startEdit">
+              Р РµРґР°РєС‚РёСЂРѕРІР°С‚СЊ РїСЂРѕС„РёР»СЊ
+            </button>
+          </div>
+
+          <router-link v-if="cart.count" to="/checkout" class="btn btn-primary btn-block" style="margin-top: 12px;">
+            РћС„РѕСЂРјРёС‚СЊ Р·Р°РєР°Р· ({{ cart.count }})
+          </router-link>
+          <button type="button" class="btn btn-outline btn-block" style="margin-top: 10px;" @click="logout">
+            Р’С‹Р№С‚Рё
+          </button>
+        </section>
+
+        <section class="card panel">
+          <h2>РСЃС‚РѕСЂРёСЏ Р·Р°РєР°Р·РѕРІ</h2>
+          <p v-if="!myOrders.length" class="dim">Р’С‹ РµС‰С‘ РЅРµ СЃРѕРІРµСЂС€Р°Р»Рё РїРѕРєСѓРїРѕРє</p>
+
+          <div v-else class="orders-list">
+            <div v-for="o in myOrders" :key="o.id" class="order-item">
+              <div class="order-head" @click="toggleOrder(o.id)">
+                <div>
+                  <strong>Р—Р°РєР°Р· #{{ o.id }}</strong>
+                  <span class="dim date-sub">{{ formatDate(o.date) }}</span>
+                </div>
+                <div class="order-meta">
+                  <span class="status-badge" :class="o.status || 'new'">{{ statusLabel(o.status) }}</span>
+                  <strong>{{ (Number(o.total) || 0).toLocaleString('ru-RU') }} в‚Ѕ</strong>
+                </div>
+              </div>
+
+              <div v-if="expandedOrders.includes(o.id)" class="order-details">
+                <p class="dim" style="margin-bottom: 4px;">
+                  РђРґСЂРµСЃ: {{ o.country }}, Рі. {{ o.city }}, {{ o.address }}
+                </p>
+                <p class="dim" style="margin-bottom: 8px;">
+                  РћРїР»Р°С‚Р°: {{ paymentLabel(o.paymentMethod) }}
+                </p>
+                <ul class="order-goods">
+                  <li v-for="item in o.items" :key="item.id">
+                    <span>{{ item.name }} Г— {{ item.quantity }}</span>
+                    <span>{{ (cart.discountedPrice(item) * item.quantity).toLocaleString('ru-RU') }} в‚Ѕ</span>
+                  </li>
+                </ul>
+
+                <div class="order-actions">
+                  <button type="button" class="btn btn-secondary btn-small" @click="repeatOrder(o)">
+                    РџРѕРІС‚РѕСЂРёС‚СЊ Р·Р°РєР°Р·
+                  </button>
+
+                  <template v-if="!o.status || o.status === 'new'">
+                    <template v-if="confirmCancelId === o.id">
+                      <span class="confirm-note">РћС‚РјРµРЅРёС‚СЊ Р·Р°РєР°Р·?</span>
+                      <button type="button" class="btn btn-danger btn-small" @click="doCancelOrder(o.id)">Р”Р°</button>
+                      <button type="button" class="btn btn-outline btn-small" @click="confirmCancelId = null">РќРµС‚</button>
+                    </template>
+                    <button v-else type="button" class="btn btn-outline btn-small" @click="confirmCancelId = o.id">
+                      РћС‚РјРµРЅРёС‚СЊ Р·Р°РєР°Р·
+                    </button>
+                  </template>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+</template>
+
+<script setup>
+import { computed, ref, reactive } from 'vue'
+import { useRouter } from 'vue-router'
+import { useUserStore, useCartStore, useOrdersStore, useToastStore } from '../stores'
+
+const userStore = useUserStore()
+const cart = useCartStore()
+const ordersStore = useOrdersStore()
+const toast = useToastStore()
+const router = useRouter()
+
+const isEditing = ref(false)
+const expandedOrders = ref([])
+const confirmCancelId = ref(null)
+const editForm = reactive({ firstName: '', lastName: '', phone: '' })
+
+const myOrders = computed(() => {
+  if (!userStore.user) return []
+  return ordersStore.orders
+    .filter((o) => Number(o.userId) === Number(userStore.user.id))
+    .slice()
+    .reverse()
+})
+
+function startEdit() {
+  editForm.firstName = userStore.user.firstName || ''
+  editForm.lastName = userStore.user.lastName || ''
+  editForm.phone = userStore.user.phone || ''
+  isEditing.value = true
+}
+
+function saveProfile() {
+  const res = userStore.updateProfile({
+    firstName: editForm.firstName.trim(),
+    lastName: editForm.lastName.trim(),
+    phone: editForm.phone.trim()
+  })
+  if (res && !res.ok) {
+    toast.show(res.error || 'РћС€РёР±РєР° СЃРѕС…СЂР°РЅРµРЅРёСЏ', 'error')
+    return
+  }
+  isEditing.value = false
+  toast.show('Р”Р°РЅРЅС‹Рµ СЃРѕС…СЂР°РЅРµРЅС‹')
+}
+
+function toggleOrder(id) {
+  const idx = expandedOrders.value.indexOf(id)
+  if (idx !== -1) expandedOrders.value.splice(idx, 1)
+  else expandedOrders.value.push(id)
+}
+
+function repeatOrder(order) {
+  const { addedCount, skippedCount } = cart.reorder(order.items || [])
+  if (addedCount === 0) {
+    toast.show('РўРѕРІР°СЂРѕРІ РёР· Р·Р°РєР°Р·Р° СЃРµР№С‡Р°СЃ РЅРµС‚ РІ РЅР°Р»РёС‡РёРё', 'error')
+    return
+  }
+  const msg = skippedCount > 0
+    ? `Р”РѕР±Р°РІР»РµРЅРѕ ${addedCount} РїРѕР·. (РЅРµС‚ РІ РЅР°Р»РёС‡РёРё: ${skippedCount})`
+    : 'РўРѕРІР°СЂС‹ РґРѕР±Р°РІР»РµРЅС‹ РІ РєРѕСЂР·РёРЅСѓ'
+  toast.show(msg, 'success', 3500, { label: 'Р’ РєРѕСЂР·РёРЅСѓ в†’', to: '/cart' })
+}
+
+function doCancelOrder(id) {
+  if (ordersStore.cancelOrder(id)) {
+    toast.show('Р—Р°РєР°Р· РѕС‚РјРµРЅС‘РЅ')
+  }
+  confirmCancelId.value = null
+}
+
+function logout() {
+  userStore.logout()
+  toast.show('Р’С‹ РІС‹С€Р»Рё РёР· Р°РєРєР°СѓРЅС‚Р°')
+  router.push('/')
+}
+
+function formatDate(iso) {
+  try { return new Date(iso).toLocaleString('ru-RU') } catch { return iso }
+}
+
+function paymentLabel(m) {
+  return ({ card: 'РљР°СЂС‚РѕР№ РѕРЅР»Р°Р№РЅ', sbp: 'РЎР‘Рџ', cash: 'РџСЂРё РїРѕР»СѓС‡РµРЅРёРё' })[m] || 'РљР°СЂС‚РѕР№ РѕРЅР»Р°Р№РЅ'
+}
+
+function statusLabel(s) {
+  return ({
+    new: 'РќРѕРІС‹Р№',
+    packing: 'РЎРѕР±СЂР°РЅ',
+    shipped: 'РћС‚РїСЂР°РІР»РµРЅ',
+    done: 'Р—Р°РІРµСЂС€С‘РЅ',
+    cancelled: 'РћС‚РјРµРЅС‘РЅ'
+  })[s] || s || 'РќРѕРІС‹Р№'
+}
+</script>
+
+<style scoped>
+.grid {
+  display: grid;
+  grid-template-columns: 320px 1fr;
+  gap: 20px;
+}
+.panel {
+  padding: 22px;
+  background: var(--bg-card);
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.panel h2 { margin-bottom: 14px; font-size: 1.1rem; }
+.row {
+  display: flex; justify-content: space-between; gap: 12px;
+  padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 0.95rem;
+}
+.row span { color: var(--text-muted); }
+.dim { color: var(--text-dim); font-size: 0.85rem; }
+.date-sub { display: block; margin-top: 2px; }
+
+.edit-form { display: flex; flex-direction: column; gap: 10px; margin-bottom: 10px; }
+.field label { display: block; font-size: 0.75rem; font-weight: 700; margin-bottom: 4px; color: var(--text-dim); }
+.btn-group { display: flex; gap: 8px; margin-top: 6px; }
+
+.orders-list { display: flex; flex-direction: column; gap: 10px; }
+.order-item {
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  background: var(--bg-elevated);
+}
+.order-head {
+  display: flex; justify-content: space-between; align-items: center;
+  cursor: pointer; gap: 10px; flex-wrap: wrap;
+}
+.order-meta { display: flex; align-items: center; gap: 12px; }
+.status-badge {
+  font-size: 0.75rem; font-weight: 700; padding: 2px 8px; border-radius: 4px;
+  background: var(--bg-muted); color: var(--text-muted);
+}
+.status-badge.done { background: var(--accent-soft); color: var(--accent); }
+.status-badge.cancelled { background: rgba(220, 38, 38, 0.12); color: var(--danger); }
+
+.order-details {
+  margin-top: 12px; padding-top: 10px;
+  border-top: 1px dashed var(--border);
+}
+.order-goods { list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.order-goods li { display: flex; justify-content: space-between; font-size: 0.9rem; gap: 10px; }
+
+.order-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+.confirm-note { font-size: 0.82rem; font-weight: 700; color: var(--danger); }
+
+@media (max-width: 800px) { .grid { grid-template-columns: 1fr; } }
+</style>
+=== src/pages/Admin.vue ===
+<template>
+  <main class="page admin">
+    <div class="container">
+      <div v-if="!userStore.isAdmin" class="pin-gate">
+        <h1>Р”РѕСЃС‚СѓРї РѕРіСЂР°РЅРёС‡РµРЅ</h1>
+        <p class="sub">РўСЂРµР±СѓСЋС‚СЃСЏ РїСЂР°РІР° Р°РґРјРёРЅРёСЃС‚СЂР°С‚РѕСЂР°.</p>
+        <router-link to="/login" class="btn btn-primary" style="margin-top: 14px;">Р’РѕР№С‚Рё</router-link>
+      </div>
+
+      <template v-else>
+        <div class="head">
+          <div>
+            <h1 class="page-title">РђРґРјРёРЅРєР°</h1>
+            <p class="sub">РўРѕРІР°СЂС‹ В· РѕС‚Р·С‹РІС‹ В· Р·Р°РєР°Р·С‹</p>
+          </div>
+          <div class="head-actions">
+            <div class="reset-wrap">
+              <template v-if="confirmReset">
+                <span class="confirm-label">РЎР±СЂРѕСЃРёС‚СЊ РІСЃРµ РґР°РЅРЅС‹Рµ?</span>
+                <button type="button" class="btn btn-danger btn-small" @click="resetDemoData()">Р”Р°, СЃР±СЂРѕСЃРёС‚СЊ</button>
+                <button type="button" class="btn btn-outline btn-small" @click="confirmReset = false">РћС‚РјРµРЅР°</button>
+              </template>
+              <button v-else type="button" class="btn btn-outline btn-small" @click="confirmReset = true">
+                РЎР±СЂРѕСЃ РґРµРјРѕ
+              </button>
+            </div>
+            <div class="tabs">
+              <button type="button" :class="{ on: tab === 'products' }" @click="tab = 'products'">РўРѕРІР°СЂС‹</button>
+              <button type="button" :class="{ on: tab === 'orders' }" @click="tab = 'orders'">Р—Р°РєР°Р·С‹</button>
+              <button type="button" :class="{ on: tab === 'reviews' }" @click="tab = 'reviews'">РћС‚Р·С‹РІС‹</button>
+              <button type="button" :class="{ on: tab === 'stats' }" @click="tab = 'stats'">РЎС‚Р°С‚РёСЃС‚РёРєР°</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Stats -->
+        <section v-if="tab === 'stats'" class="stats">
+          <div class="stat"><span class="label">РўРѕРІР°СЂРѕРІ</span><span class="val">{{ products.products.length }}</span></div>
+          <div class="stat"><span class="label">Р—Р°РєР°Р·РѕРІ</span><span class="val">{{ ordersStore.orders.length }}</span></div>
+          <div class="stat"><span class="label">РћС‚Р·С‹РІРѕРІ</span><span class="val">{{ reviewsList.length }}</span></div>
+          <div class="stat"><span class="label">Р’С‹СЂСѓС‡РєР°</span><span class="val">{{ ordersStore.totalSales.toLocaleString('ru-RU') }} в‚Ѕ</span></div>
+        </section>
+
+        <!-- Orders -->
+        <section v-if="tab === 'orders'">
+          <p v-if="!ordersStore.orders.length" class="hint">Р—Р°РєР°Р·РѕРІ РїРѕРєР° РЅРµС‚</p>
+          <div v-else class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>РљР»РёРµРЅС‚</th>
+                  <th>РћРїР»Р°С‚Р°</th>
+                  <th>РЎСѓРјРјР°</th>
+                  <th>Р”Р°С‚Р°</th>
+                  <th>РЎС‚Р°С‚СѓСЃ</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="o in [...ordersStore.orders].reverse()" :key="o.id">
+                  <td class="mono">{{ o.id }}</td>
+                  <td>{{ o.firstName }} {{ o.lastName }}<br /><span class="dim">{{ o.email }}</span></td>
+                  <td><span class="dim">{{ paymentLabel(o.paymentMethod) }}</span></td>
+                  <td>{{ (Number(o.total) || 0).toLocaleString('ru-RU') }} в‚Ѕ</td>
+                  <td>{{ formatDate(o.date) }}</td>
+                  <td>
+                    <select :value="o.status || 'new'" @change="ordersStore.updateStatus(o.id, $event.target.value)" class="status">
+                      <option value="new">РќРѕРІС‹Р№</option>
+                      <option value="packing">РЎРѕР±СЂР°РЅ</option>
+                      <option value="shipped">РћС‚РїСЂР°РІР»РµРЅ</option>
+                      <option value="done">Р—Р°РІРµСЂС€С‘РЅ</option>
+                      <option value="cancelled">РћС‚РјРµРЅС‘РЅ</option>
+                    </select>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Reviews -->
+        <section v-if="tab === 'reviews'">
+          <p v-if="!reviewsList.length" class="hint">РћС‚Р·С‹РІРѕРІ РЅРµС‚</p>
+          <div v-else class="review-list">
+            <div v-for="r in reviewsList" :key="r.id + '-' + r.productId" class="review-card">
+              <div class="rc-top">
+                <div><strong>{{ r.author }}</strong> <span class="stars">в… {{ r.rating }}</span></div>
+                <div class="acts">
+                  <template v-if="confirmReviewKey === r.id + '-' + r.productId">
+                    <button type="button" class="btn btn-danger btn-small" @click="delReview(r)">Р”Р°</button>
+                    <button type="button" class="btn btn-outline btn-small" @click="confirmReviewKey = null">РќРµС‚</button>
+                  </template>
+                  <button v-else type="button" class="btn btn-danger btn-small" @click="confirmReviewKey = r.id + '-' + r.productId">
+                    РЈРґР°Р»РёС‚СЊ
+                  </button>
+                </div>
+              </div>
+              <p>{{ r.text }}</p>
+              <p class="dim">
+                <router-link :to="`/product/${r.productId}`">{{ r.productName }}</router-link>
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <!-- Products -->
+        <section v-if="tab === 'products'">
+          <div class="toolbar">
+            <button type="button" class="btn btn-primary btn-small" @click="openForm()">+ РўРѕРІР°СЂ</button>
+            <button type="button" class="btn btn-secondary btn-small" :disabled="!selected.length" @click="bulkSoon">
+              Р’С‹Р±СЂР°РЅРЅС‹Рµ в†’ В«РЎРєРѕСЂРѕВ»
+            </button>
+            <button type="button" class="btn btn-secondary btn-small" :disabled="!selected.length" @click="bulkStock">
+              Р’С‹Р±СЂР°РЅРЅС‹Рµ в†’ РІ РЅР°Р»РёС‡РёРё
+            </button>
+          </div>
+
+          <div v-if="showForm" class="form-box">
+            <h2>{{ editingId ? 'Р РµРґР°РєС‚РёСЂРѕРІР°РЅРёРµ' : 'РќРѕРІС‹Р№ С‚РѕРІР°СЂ' }}</h2>
+            <form @submit.prevent="save" class="form">
+              <div class="row2">
+                <div class="field"><label>РќР°Р·РІР°РЅРёРµ *</label><input v-model="form.name" required /></div>
+                <div class="field">
+                  <label>РљР°С‚РµРіРѕСЂРёСЏ</label>
+                  <select v-model="form.category">
+                    <option v-for="c in categories" :key="c.id" :value="c.id">{{ c.name }}</option>
+                  </select>
+                </div>
+              </div>
+              <div class="row2">
+                <div class="field"><label>Р¦РµРЅР° *</label><input v-model.number="form.price" type="number" min="1" required /></div>
+                <div class="field"><label>РЎРєРёРґРєР° %</label><input v-model.number="form.discount" type="number" min="0" max="99" /></div>
+              </div>
+              <div class="row2">
+                <div class="field"><label>Р РµР№С‚РёРЅРі</label><input v-model.number="form.rating" type="number" min="0" max="5" step="0.1" /></div>
+                <div class="field">
+                  <label>РќР°Р»РёС‡РёРµ</label>
+                  <select v-model="form.inStock">
+                    <option :value="true">Р’ РЅР°Р»РёС‡РёРё</option>
+                    <option :value="false">РЎРєРѕСЂРѕ Р±СѓРґРµС‚</option>
+                  </select>
+                </div>
+              </div>
+              <div class="row2">
+                <div class="field"><label>РљР°СЂС‚РёРЅРєР°</label><input v-model="form.image" placeholder="file.png РёР»Рё https://..." /></div>
+                <div class="field"><label>РћРїРёСЃР°РЅРёРµ</label><input v-model="form.description" /></div>
+              </div>
+
+              <template v-if="form.category === 'mice'">
+                <div class="row2">
+                  <div class="field">
+                    <label>РџРѕРґРєР»СЋС‡РµРЅРёРµ</label>
+                    <select v-model="form.connection">
+                      <option value="wireless">Р‘РµСЃРїСЂРѕРІРѕРґРЅР°СЏ</option>
+                      <option value="wired">РџСЂРѕРІРѕРґРЅР°СЏ</option>
+                      <option value="hybrid">Р“РёР±СЂРёРґ</option>
+                    </select>
+                  </div>
+                  <div class="field"><label>DPI</label><input v-model="form.dpi" placeholder="16000" /></div>
+                </div>
+              </template>
+              <template v-else-if="form.category === 'keyboards'">
+                <div class="row2">
+                  <div class="field">
+                    <label>Р¤РѕСЂРјР°С‚</label>
+                    <select v-model="form.layout">
+                      <option value="full-size">Full-size</option>
+                      <option value="TKL">TKL</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label>РџРµСЂРµРєР»СЋС‡Р°С‚РµР»Рё</label>
+                    <select v-model="form.switchType">
+                      <option value="mechanical">РњРµС…Р°РЅРёРєР°</option>
+                      <option value="optical">РћРїС‚РёС‡РµСЃРєРёРµ</option>
+                      <option value="magnetic">РњР°РіРЅРёС‚РЅС‹Рµ</option>
+                    </select>
+                  </div>
+                </div>
+              </template>
+              <template v-else-if="form.category === 'headsets'">
+                <div class="row2">
+                  <div class="field">
+                    <label>РџРѕРґРєР»СЋС‡РµРЅРёРµ</label>
+                    <select v-model="form.connection">
+                      <option value="wireless">Р‘РµСЃРїСЂРѕРІРѕРґРЅР°СЏ</option>
+                      <option value="wired">РџСЂРѕРІРѕРґРЅР°СЏ</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label>РњРёРєСЂРѕС„РѕРЅ</label>
+                    <select v-model="form.mic">
+                      <option value="detachable">РЎСЉС‘РјРЅС‹Р№</option>
+                      <option value="fixed">Р¤РёРєСЃРёСЂРѕРІР°РЅРЅС‹Р№</option>
+                    </select>
+                  </div>
+                </div>
+              </template>
+              <template v-else-if="form.category === 'mousepads'">
+                <div class="row2">
+                  <div class="field"><label>Р Р°Р·РјРµСЂ</label><input v-model="form.padSize" placeholder="XL" /></div>
+                  <div class="field">
+                    <label>РџРѕРІРµСЂС…РЅРѕСЃС‚СЊ</label>
+                    <select v-model="form.surface">
+                      <option value="cloth">РўРєР°РЅСЊ</option>
+                      <option value="hard">Р–С‘СЃС‚РєР°СЏ</option>
+                    </select>
+                  </div>
+                </div>
+              </template>
+
+              <div class="field"><label>РҐР°СЂР°РєС‚РµСЂРёСЃС‚РёРєРё</label><textarea v-model="form.details" rows="2"></textarea></div>
+              <p v-if="formError" class="err">{{ formError }}</p>
+              <div class="form-actions">
+                <button type="submit" class="btn btn-primary">РЎРѕС…СЂР°РЅРёС‚СЊ</button>
+                <button type="button" class="btn btn-secondary" @click="showForm = false">РћС‚РјРµРЅР°</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th><input type="checkbox" :checked="allSelected" @change="toggleAll" aria-label="Р’С‹Р±СЂР°С‚СЊ РІСЃРµ" /></th>
+                  <th>SKU</th>
+                  <th>РќР°Р·РІР°РЅРёРµ</th>
+                  <th>Р¦РµРЅР°</th>
+                  <th>РЎС‚РѕРє</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="p in products.products" :key="p.id" :class="{ oos: !p.inStock }">
+                  <td><input type="checkbox" :value="p.id" v-model="selected" :aria-label="'Р’С‹Р±СЂР°С‚СЊ ' + p.name" /></td>
+                  <td class="mono">{{ p.sku }}</td>
+                  <td>{{ p.name }}</td>
+                  <td>{{ (Number(p.price) || 0).toLocaleString('ru-RU') }} в‚Ѕ</td>
+                  <td><span class="badge" :class="{ ok: p.inStock }">{{ p.inStock ? 'РІ РЅР°Р»РёС‡РёРё' : 'СЃРєРѕСЂРѕ' }}</span></td>
+                  <td class="acts">
+                    <template v-if="confirmProductId === p.id">
+                      <button type="button" class="btn btn-danger btn-small" @click="remove(p.id)">Р”Р°</button>
+                      <button type="button" class="btn btn-outline btn-small" @click="confirmProductId = null">РќРµС‚</button>
+                    </template>
+                    <template v-else>
+                      <button type="button" class="btn btn-outline btn-small" @click="openForm(p)">РР·Рј.</button>
+                      <button type="button" class="btn btn-danger btn-small" @click="confirmProductId = p.id">РЈРґР°Р».</button>
+                    </template>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </template>
+    </div>
+  </main>
+</template>
+
+<script setup>
+import { ref, reactive, computed } from 'vue'
+import categories from '../data/categories.json'
+import {
+  useProductsStore, useUserStore, useToastStore, useOrdersStore, resetDemoData
+} from '../stores'
+
+const products = useProductsStore()
+const userStore = useUserStore()
+const toast = useToastStore()
+const ordersStore = useOrdersStore()
+
+const tab = ref('products')
+const showForm = ref(false)
+const editingId = ref(null)
+const formError = ref('')
+const selected = ref([])
+const confirmReset = ref(false)
+const confirmProductId = ref(null)
+const confirmReviewKey = ref(null)
+
+const form = reactive({
+  name: '', category: 'mice', price: 1000, discount: 0, rating: 5,
+  image: '', description: '', details: '', inStock: true,
+  connection: 'wireless', dpi: '16000', layout: 'full-size',
+  switchType: 'mechanical', mic: 'fixed', padSize: 'XL', surface: 'cloth'
+})
+
+const reviewsList = computed(() => products.allReviews())
+const allSelected = computed(() =>
+  products.products.length > 0 && selected.value.length === products.products.length
+)
+
+function toggleAll(e) {
+  selected.value = e.target.checked ? products.products.map((p) => p.id) : []
+}
+
+function bulkSoon() {
+  selected.value.forEach((id) => products.updateProduct(id, { inStock: false }))
+  toast.show('РћС‚РјРµС‡РµРЅРѕ В«СЃРєРѕСЂРѕВ»')
+  selected.value = []
+}
+
+function bulkStock() {
+  selected.value.forEach((id) => products.updateProduct(id, { inStock: true }))
+  toast.show('Р’ РЅР°Р»РёС‡РёРё')
+  selected.value = []
+}
+
+function openForm(product = null) {
+  formError.value = ''
+  if (product) {
+    editingId.value = product.id
+    Object.assign(form, {
+      name: product.name || '',
+      category: product.category || 'mice',
+      price: Number(product.price) || 1000,
+      discount: product.discount ?? 0,
+      rating: product.rating ?? 0,
+      image: product.image || '',
+      description: product.description || '',
+      details: product.details || '',
+      inStock: !!product.inStock,
+      connection: product.connection || 'wireless',
+      dpi: product.dpi || '',
+      layout: product.layout || 'full-size',
+      switchType: product.switchType || 'mechanical',
+      mic: product.mic || 'fixed',
+      padSize: product.padSize || 'XL',
+      surface: product.surface || 'cloth'
+    })
+  } else {
+    editingId.value = null
+    Object.assign(form, {
+      name: '', category: 'mice', price: 1000, discount: 0, rating: 5,
+      image: '', description: '', details: '', inStock: true,
+      connection: 'wireless', dpi: '16000', layout: 'full-size',
+      switchType: 'mechanical', mic: 'fixed', padSize: 'XL', surface: 'cloth'
+    })
+  }
+  showForm.value = true
+}
+
+function save() {
+  formError.value = ''
+  if (!form.name.trim()) { formError.value = 'РќР°Р·РІР°РЅРёРµ РѕР±СЏР·Р°С‚РµР»СЊРЅРѕ'; return }
+  if (!form.price || form.price <= 0) { formError.value = 'Р¦РµРЅР° > 0'; return }
+  const ratingVal = form.rating === '' || form.rating == null ? 0 : Number(form.rating)
+  if (!Number.isFinite(ratingVal) || ratingVal < 0 || ratingVal > 5) {
+    formError.value = 'Р РµР№С‚РёРЅРі 0вЂ“5'
+    return
+  }
+
+  const img = form.image.trim()
+  const existing = editingId.value ? products.getById(editingId.value) : null
+  const data = {
+    name: form.name.trim(),
+    category: form.category,
+    price: Number(form.price),
+    discount: Math.min(99, Math.max(0, Number(form.discount) || 0)),
+    rating: ratingVal,
+    image: img,
+    description: form.description.trim(),
+    details: form.details.trim(),
+    inStock: form.inStock === true || form.inStock === 'true'
+  }
+
+  if (existing?.images?.length) {
+    data.images = img
+      ? [img, ...existing.images.slice(1).filter((x) => x !== img)]
+      : []
+  }
+
+  if (form.category === 'mice') {
+    data.connection = form.connection
+    data.dpi = form.dpi
+  } else if (form.category === 'keyboards') {
+    data.layout = form.layout
+    data.switchType = form.switchType
+  } else if (form.category === 'headsets') {
+    data.connection = form.connection
+    data.mic = form.mic
+  } else if (form.category === 'mousepads') {
+    data.padSize = form.padSize
+    data.surface = form.surface
+  }
+
+  if (editingId.value) {
+    products.updateProduct(editingId.value, data)
+    toast.show('РћР±РЅРѕРІР»РµРЅРѕ')
+  } else {
+    products.addProduct(data)
+    toast.show('Р”РѕР±Р°РІР»РµРЅРѕ')
+  }
+  showForm.value = false
+}
+
+function remove(id) {
+  products.deleteProduct(id)
+  selected.value = selected.value.filter((x) => x !== id)
+  confirmProductId.value = null
+  toast.show('РЈРґР°Р»РµРЅРѕ')
+}
+
+function delReview(r) {
+  products.deleteReview(r.productId, r.id)
+  confirmReviewKey.value = null
+  toast.show('РћС‚Р·С‹РІ СѓРґР°Р»С‘РЅ')
+}
+
+function paymentLabel(m) {
+  return ({ card: 'РљР°СЂС‚Р°', sbp: 'РЎР‘Рџ', cash: 'РџСЂРё РїРѕР»СѓС‡РµРЅРёРё' })[m] || 'РљР°СЂС‚Р°'
+}
+
+function formatDate(iso) {
+  try { return new Date(iso).toLocaleString('ru-RU') } catch { return iso }
+}
+</script>
+
+<style scoped>
+.pin-gate {
+  max-width: 360px; margin: 60px auto; text-align: center;
+  background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 32px; box-shadow: var(--shadow);
+}
+.sub { color: var(--text-muted); font-size: 0.9rem; }
+
+.head {
+  display: flex; align-items: flex-end; justify-content: space-between;
+  gap: 16px; margin-bottom: 24px; flex-wrap: wrap;
+}
+.head-actions { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+.reset-wrap { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.confirm-label { font-size: 0.82rem; font-weight: 700; color: var(--danger); }
+.tabs {
+  display: flex; gap: 4px; background: var(--bg-muted); padding: 4px;
+  border-radius: var(--radius-sm); flex-wrap: wrap;
+}
+.tabs button {
+  padding: 8px 14px; border-radius: var(--radius-sm); font-weight: 600;
+  font-size: 0.85rem; color: var(--text-muted); border: 1px solid transparent;
+}
+.tabs button.on {
+  background: var(--bg-card); color: var(--text);
+  border-color: var(--border-strong); box-shadow: var(--shadow);
+}
+
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.stat {
+  background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow);
+}
+.stat .label { display: block; font-size: 0.8rem; color: var(--text-muted); margin-bottom: 6px; font-weight: 500; }
+.stat .val { font-family: var(--font-display); font-size: 1.4rem; font-weight: 700; color: var(--text); }
+
+.hint { color: var(--text-muted); }
+.dim { color: var(--text-dim); font-size: 0.85rem; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+
+.form-box {
+  background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 22px; margin-bottom: 18px; box-shadow: var(--shadow);
+}
+.form-box h2 { font-size: 1.05rem; margin-bottom: 14px; }
+.form { display: flex; flex-direction: column; gap: 10px; }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.field label {
+  display: block; font-size: 0.75rem; font-weight: 600;
+  color: var(--text-muted); margin-bottom: 4px;
+}
+.form-actions { display: flex; gap: 8px; }
+.err { color: var(--danger); font-size: 0.875rem; }
+
+.table-wrap {
+  overflow-x: auto; background: var(--bg-card);
+  border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow);
+}
+table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+th, td { padding: 11px 12px; text-align: left; border-bottom: 1px solid var(--border); }
+th {
+  background: var(--bg-muted); font-size: 0.72rem; text-transform: uppercase;
+  letter-spacing: 0.04em; color: var(--text-muted); font-weight: 600;
+}
+tr.oos { opacity: 0.75; }
+.mono { font-family: ui-monospace, monospace; font-size: 0.85rem; color: var(--text-muted); }
+.badge {
+  font-size: 0.72rem; font-weight: 600; padding: 3px 8px; border-radius: 4px;
+  background: var(--bg-muted); color: var(--warning);
+}
+.badge.ok { background: var(--accent-soft); color: var(--accent); }
+.acts { display: flex; gap: 6px; justify-content: flex-end; }
+.status { width: auto; min-width: 120px; padding: 6px 10px; font-size: 0.85rem; }
+
+.review-list { display: flex; flex-direction: column; gap: 10px; }
+.review-card {
+  background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow);
+}
+.rc-top { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 6px; align-items: center; }
+.stars { color: var(--warning); margin-left: 8px; }
+
+@media (max-width: 800px) {
+  .stats { grid-template-columns: 1fr 1fr; }
+  .row2 { grid-template-columns: 1fr; }
+  .head-actions { align-items: stretch; width: 100%; }
+}
+@media (max-width: 480px) {
+  .stats { grid-template-columns: 1fr; }
+  table { font-size: 0.8rem; }
+  th, td { padding: 8px 6px; }
+}
+</style>
+=== src/pages/ProductDetail.vue ===
+<template>
+  <main class="page" v-if="product">
+    <div class="container">
+      <nav class="crumbs" aria-label="РҐР»РµР±РЅС‹Рµ РєСЂРѕС€РєРё">
+        <router-link to="/">Р“Р»Р°РІРЅР°СЏ</router-link>
+        <span>/</span>
+        <router-link to="/catalog">РљР°С‚Р°Р»РѕРі</router-link>
+        <span>/</span>
+        <span>{{ product.name }}</span>
+      </nav>
+
+      <div class="grid" ref="mainGridEl">
+        <div class="gallery-wrap" :class="{ oos: !product.inStock }">
+          <div v-if="gallery.length > 1" class="thumbs-col" role="tablist" aria-label="Р¤РѕС‚РѕРіСЂР°С„РёРё">
+            <button
+              v-for="(img, i) in gallery"
+              :key="img + '-' + i"
+              type="button"
+              class="thumb"
+              :class="{ on: i === activeIdx }"
+              role="tab"
+              :aria-selected="i === activeIdx"
+              @click="selectThumb(i)"
+            >
+              <img
+                v-if="!thumbErrors[i]"
+                :src="resolveImg(img)"
+                :alt="'Р¤РѕС‚Рѕ ' + (i + 1)"
+                @error="thumbErrors[i] = true"
+              />
+              <span v-else class="thumb-fallback">{{ emoji }}</span>
+            </button>
+          </div>
+          <div class="gallery product-media-bg">
+            <img
+              v-if="activeSrc"
+              :src="activeSrc"
+              :alt="product.name"
+              class="photo"
+              @error="onImgErr"
+              @click="zoomOpen = true"
+            />
+            <div v-else class="image-placeholder big">
+              <span class="emoji">{{ emoji }}</span>
+            </div>
+            <div v-if="!product.inStock" class="soon-banner">РЎРєРѕСЂРѕ Р±СѓРґРµС‚ РІ РЅР°Р»РёС‡РёРё</div>
+            <button
+              v-if="gallery.length > 1"
+              type="button"
+              class="nav-btn prev"
+              aria-label="РџСЂРµРґС‹РґСѓС‰РµРµ С„РѕС‚Рѕ"
+              @click.stop="prevImg"
+            >вЂ№</button>
+            <button
+              v-if="gallery.length > 1"
+              type="button"
+              class="nav-btn next"
+              aria-label="РЎР»РµРґСѓСЋС‰РµРµ С„РѕС‚Рѕ"
+              @click.stop="nextImg"
+            >вЂє</button>
+            <button
+              v-if="activeSrc"
+              type="button"
+              class="zoom-btn"
+              aria-label="РЈРІРµР»РёС‡РёС‚СЊ"
+              @click.stop="zoomOpen = true"
+            >вЊ•</button>
+          </div>
+
+          <div v-if="zoomOpen && activeSrc" class="zoom-overlay" @click="zoomOpen = false">
+            <img :src="activeSrc" :alt="product.name" @click.stop />
+            <button type="button" class="zoom-close" @click="zoomOpen = false">Г—</button>
+          </div>
+        </div>
+
+        <div class="info">
+          <div class="meta">
+            <span class="sku">SKU {{ product.sku }}</span>
+            <span class="rating">в… {{ Number(product.rating) > 0 ? product.rating : 'вЂ”' }}</span>
+          </div>
+          <h1>{{ product.name }}</h1>
+          <div class="price-block">
+            <span class="price">{{ finalPrice.toLocaleString('ru-RU') }} в‚Ѕ</span>
+            <span v-if="product.discount" class="old">{{ product.price.toLocaleString('ru-RU') }} в‚Ѕ</span>
+            <span v-if="product.discount" class="disc">в€’{{ product.discount }}%</span>
+          </div>
+          <p class="desc">{{ product.description }}</p>
+          <p class="details">{{ product.details }}</p>
+          <p class="stock" :class="{ out: !product.inStock }">
+            {{ product.inStock ? 'вњ“ Р’ РЅР°Р»РёС‡РёРё' : 'РЎРєРѕСЂРѕ Р±СѓРґРµС‚ вЂ” СЃР»РµРґРёС‚Рµ Р·Р° РѕР±РЅРѕРІР»РµРЅРёСЏРјРё' }}
+          </p>
+
+          <p v-if="qtyInCart > 0" class="in-cart-note">
+            РЈР¶Рµ РІ РєРѕСЂР·РёРЅРµ: <strong>{{ qtyInCart }} С€С‚.</strong> В·
+            <router-link to="/cart">РџРµСЂРµР№С‚Рё РІ РєРѕСЂР·РёРЅСѓ в†’</router-link>
+          </p>
+
+          <div class="qty-row" v-if="product.inStock">
+            <button type="button" @click="qty > 1 && qty--" aria-label="РњРµРЅСЊС€Рµ">в€’</button>
+            <input
+              type="number"
+              v-model.number="qty"
+              min="1"
+              aria-label="РљРѕР»РёС‡РµСЃС‚РІРѕ"
+              @change="validateQty"
+            />
+            <button type="button" @click="qty++" aria-label="Р‘РѕР»СЊС€Рµ">+</button>
+          </div>
+
+          <div class="actions">
+            <button
+              type="button"
+              class="btn"
+              :class="product.inStock ? 'btn-primary' : 'btn-secondary'"
+              :disabled="!product.inStock"
+              @click="addCart"
+            >
+              {{ product.inStock ? (qtyInCart > 0 ? 'Р”РѕР±Р°РІРёС‚СЊ РµС‰С‘' : 'Р’ РєРѕСЂР·РёРЅСѓ') : 'РЎРєРѕСЂРѕ РІ РЅР°Р»РёС‡РёРё' }}
+            </button>
+            <button type="button" class="btn btn-secondary btn-icon" @click="toggleFav">
+              <svg class="ico" :class="{ filled: favorited }" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+              </svg>
+              {{ favorited ? 'Р’ РёР·Р±СЂР°РЅРЅРѕРј' : 'Р’ РёР·Р±СЂР°РЅРЅРѕРµ' }}
+            </button>
+            <button type="button" class="btn btn-secondary btn-icon" :class="{ active: inCompare }" @click="toggleCompare">
+              <svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M16 3l4 4-4 4M20 7H4M8 21l-4-4 4-4M4 17h16" />
+              </svg>
+              {{ inCompare ? 'Р’ СЃСЂР°РІРЅРµРЅРёРё' : 'РЎСЂР°РІРЅРёС‚СЊ' }}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- РҐР°СЂР°РєС‚РµСЂРёСЃС‚РёРєРё -->
+      <section v-if="product.specs?.length" class="specs-section">
+        <div class="specs-head">
+          <h2>РҐР°СЂР°РєС‚РµСЂРёСЃС‚РёРєРё</h2>
+          <button type="button" class="specs-toggle" @click="specsOpen = !specsOpen">
+            {{ specsOpen ? 'РЎРІРµСЂРЅСѓС‚СЊ' : 'Р Р°Р·РІРµСЂРЅСѓС‚СЊ' }}
+          </button>
+        </div>
+        <div v-show="specsOpen" class="specs-body">
+          <div v-for="(block, bi) in product.specs" :key="bi" class="specs-group">
+            <h3>{{ block.group }}</h3>
+            <dl>
+              <div v-for="(row, ri) in block.items" :key="ri" class="specs-row">
+                <dt>{{ row[0] }}</dt>
+                <dd>{{ row[1] }}</dd>
+              </div>
+            </dl>
+          </div>
+        </div>
+      </section>
+
+      <!-- РћС‚Р·С‹РІС‹ -->
+      <section class="reviews">
+        <div class="reviews-header">
+          <h2>РћС‚Р·С‹РІС‹</h2>
+          <div class="rating-summary">
+            <div class="big-score">
+              <span class="num">{{ Number(product.rating) > 0 ? product.rating : 'вЂ”' }}</span>
+              <span class="stars" :aria-label="`Р РµР№С‚РёРЅРі ${product.rating || 0} РёР· 5`">
+                <span v-for="n in 5" :key="n" :class="{ off: n > roundedRating }">в…</span>
+              </span>
+              <span class="count">{{ (product.reviews || []).length }} РѕС‚Р·С‹РІРѕРІ</span>
+            </div>
+
+            <div class="rating-bars">
+              <div v-for="star in [5, 4, 3, 2, 1]" :key="star" class="r-bar-row">
+                <span class="r-star">{{ star }} в…</span>
+                <div class="r-track">
+                  <div class="r-fill" :style="{ width: getRatingPercent(star) + '%' }"></div>
+                </div>
+                <span class="r-pct">{{ getRatingPercent(star) }}%</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div v-if="user.isLoggedIn" class="review-form">
+          <div class="stars" @mouseleave="hoverRating = 0">
+            <button
+              v-for="n in 5"
+              :key="n"
+              type="button"
+              class="star"
+              :class="{ on: n <= (hoverRating || reviewRating) }"
+              @mouseenter="hoverRating = n"
+              @click="reviewRating = n"
+            >в…</button>
+          </div>
+          <textarea v-model="reviewText" rows="3" placeholder="РќР°РїРёС€РёС‚Рµ С‡РµСЃС‚РЅС‹Р№ РѕС‚Р·С‹РІ Рѕ С‚РѕРІР°СЂРµ..."></textarea>
+          <button type="button" class="btn btn-primary btn-small" @click="submitReview">РћС‚РїСЂР°РІРёС‚СЊ РѕС‚Р·С‹РІ</button>
+        </div>
+        <p v-else class="auth-hint">
+          <router-link :to="{ path: '/login', query: { redirect: route.fullPath } }">Р’РѕР№РґРёС‚Рµ</router-link>, С‡С‚РѕР±С‹ РѕСЃС‚Р°РІРёС‚СЊ РѕС‚Р·С‹РІ.
+        </p>
+
+        <div v-if="product.reviews?.length" class="list">
+          <div v-for="r in product.reviews" :key="r.id" class="review">
+            <div class="rh">
+              <strong>{{ r.author }}</strong>
+              <span class="rr">в… {{ r.rating }}</span>
+            </div>
+            <p>{{ r.text }}</p>
+            <div v-if="user.isAdmin" class="rev-admin">
+              <template v-if="confirmDeleteId === r.id">
+                <span class="confirm-text">РЈРґР°Р»РёС‚СЊ РѕС‚Р·С‹РІ?</span>
+                <button type="button" class="del-rev" @click="removeReview(r.id)">Р”Р°</button>
+                <button type="button" class="cancel-rev" @click="confirmDeleteId = null">РћС‚РјРµРЅР°</button>
+              </template>
+              <button v-else type="button" class="del-rev" @click="confirmDeleteId = r.id">РЈРґР°Р»РёС‚СЊ</button>
+            </div>
+          </div>
+        </div>
+        <p v-else class="text-muted">РџРѕРєР° РЅРµС‚ РѕС‚Р·С‹РІРѕРІ</p>
+      </section>
+
+      <Transition name="slide-up">
+        <div v-if="showStickyBar" class="sticky-buy-bar">
+          <div class="container sbb-inner">
+            <div class="sbb-info">
+              <img v-if="activeSrc" :src="activeSrc" :alt="product.name" class="sbb-img" />
+              <div>
+                <strong>{{ product.name }}</strong>
+                <span class="sbb-price">{{ finalPrice.toLocaleString('ru-RU') }} в‚Ѕ</span>
+              </div>
+            </div>
+            <button
+              type="button"
+              class="btn btn-primary btn-small"
+              :disabled="!product.inStock"
+              @click="addCart"
+            >
+              {{ product.inStock ? (qtyInCart > 0 ? `Р’ РєРѕСЂР·РёРЅРµ (${qtyInCart}) +` : 'Р’ РєРѕСЂР·РёРЅСѓ') : 'РЎРєРѕСЂРѕ' }}
+            </button>
+          </div>
+        </div>
+      </Transition>
+    </div>
+  </main>
+  <main v-else class="page">
+    <div class="container empty-state">
+      <p>РўРѕРІР°СЂ РЅРµ РЅР°Р№РґРµРЅ</p>
+      <router-link to="/catalog" class="btn btn-primary" style="margin-top:16px">Р’ РєР°С‚Р°Р»РѕРі</router-link>
+    </div>
+  </main>
+</template>
+
+<script setup>
+import { computed, ref, reactive, watch, onMounted, onUnmounted } from 'vue'
+import { useRoute } from 'vue-router'
+import {
+  useProductsStore,
+  useCartStore,
+  useFavoritesStore,
+  useUserStore,
+  useToastStore,
+  useCompareStore
+} from '../stores'
+
+const route = useRoute()
+const products = useProductsStore()
+const cart = useCartStore()
+const fav = useFavoritesStore()
+const compare = useCompareStore()
+const user = useUserStore()
+const toast = useToastStore()
+
+const qty = ref(1)
+const reviewRating = ref(5)
+const hoverRating = ref(0)
+const reviewText = ref('')
+const activeIdx = ref(0)
+const imgErr = ref(false)
+const thumbErrors = reactive({})
+const specsOpen = ref(true)
+const zoomOpen = ref(false)
+const showStickyBar = ref(false)
+const mainGridEl = ref(null)
+const confirmDeleteId = ref(null)
+
+const product = computed(() => products.getById(route.params.id))
+const gallery = computed(() => {
+  if (!product.value) return []
+  if (product.value.images?.length) return product.value.images
+  return product.value.image ? [product.value.image] : []
+})
+
+function resolveImg(raw) {
+  if (!raw) return null
+  const src = String(raw).trim()
+  if (!src) return null
+  if (/^(https?:\/\/|data:|blob:|\/)/i.test(src)) return src
+  return `/images/${src}`
+}
+
+const activeSrc = computed(() => {
+  if (imgErr.value || !gallery.value.length) return null
+  return resolveImg(gallery.value[activeIdx.value])
+})
+
+const finalPrice = computed(() => (product.value ? cart.discountedPrice(product.value) : 0))
+const qtyInCart = computed(() => (product.value ? cart.getQuantity(product.value.id) : 0))
+const favorited = computed(() => (product.value ? fav.isFavorite(product.value.id) : false))
+const inCompare = computed(() => (product.value ? compare.has(product.value.id) : false))
+const roundedRating = computed(() => Math.round(Number(product.value?.rating) || 0))
+
+const emoji = computed(() => {
+  const map = { mice: 'рџ–±пёЏ', keyboards: 'вЊЁпёЏ', headsets: 'рџЋ§', mousepads: 'рџџ©' }
+  return map[product.value?.category] || 'рџЋ®'
+})
+
+function getRatingPercent(star) {
+  const revs = product.value?.reviews || []
+  if (!revs.length) return 0
+  const count = revs.filter((r) => Math.round(Number(r.rating) || 0) === star).length
+  return Math.round((count / revs.length) * 100)
+}
+
+function handleScroll() {
+  if (!mainGridEl.value) {
+    showStickyBar.value = false
+    return
+  }
+  const rect = mainGridEl.value.getBoundingClientRect()
+  showStickyBar.value = rect.bottom < 0
+}
+
+function clearThumbErrors() {
+  Object.keys(thumbErrors).forEach((k) => { delete thumbErrors[k] })
+}
+
+watch(() => route.params.id, () => {
+  qty.value = 1
+  activeIdx.value = 0
+  imgErr.value = false
+  zoomOpen.value = false
+  showStickyBar.value = false
+  confirmDeleteId.value = null
+  clearThumbErrors()
+})
+
+watch(gallery, () => {
+  activeIdx.value = 0
+  imgErr.value = false
+  clearThumbErrors()
+})
+
+watch(zoomOpen, (v) => {
+  document.body.style.overflow = v ? 'hidden' : ''
+})
+
+function validateQty() {
+  const val = parseInt(qty.value, 10)
+  qty.value = isNaN(val) || val < 1 ? 1 : val
+}
+
+function selectThumb(i) {
+  activeIdx.value = i
+  imgErr.value = false
+}
+
+function onImgErr() { imgErr.value = true }
+
+function nextImg() {
+  if (!gallery.value.length) return
+  activeIdx.value = (activeIdx.value + 1) % gallery.value.length
+  imgErr.value = false
+}
+
+function prevImg() {
+  if (!gallery.value.length) return
+  activeIdx.value = (activeIdx.value - 1 + gallery.value.length) % gallery.value.length
+  imgErr.value = false
+}
+
+function onKey(e) {
+  if (!product.value) return
+  if (e.key === 'Escape') {
+    zoomOpen.value = false
+    return
+  }
+  const target = e.target
+  if (
+    target instanceof HTMLElement &&
+    (target.tagName === 'INPUT' ||
+      target.tagName === 'TEXTAREA' ||
+      target.tagName === 'SELECT' ||
+      target.isContentEditable)
+  ) {
+    return
+  }
+  if (zoomOpen.value) return
+  if (e.key === 'ArrowRight') nextImg()
+  if (e.key === 'ArrowLeft') prevImg()
+}
+
+onMounted(() => {
+  window.addEventListener('keydown', onKey)
+  window.addEventListener('scroll', handleScroll, { passive: true })
+})
+
+onUnmounted(() => {
+  window.removeEventListener('keydown', onKey)
+  window.removeEventListener('scroll', handleScroll)
+  document.body.style.overflow = ''
+})
+
+watch(() => product.value?.name, (n) => {
+  document.title = n ? n + ' вЂ” SeliveR' : 'SeliveR'
+}, { immediate: true })
+
+function addCart() {
+  if (!product.value?.inStock) return
+  validateQty()
+  if (cart.add(product.value, qty.value)) {
+    toast.show('Р”РѕР±Р°РІР»РµРЅРѕ РІ РєРѕСЂР·РёРЅСѓ', 'success', 3200, { label: 'РћС‚РєСЂС‹С‚СЊ в†’', to: '/cart' })
+  }
+}
+
+function toggleFav() {
+  if (!product.value) return
+  const added = fav.toggle(product.value)
+  toast.show(
+    added ? 'Р’ РёР·Р±СЂР°РЅРЅРѕРј' : 'РЈР±СЂР°РЅРѕ РёР· РёР·Р±СЂР°РЅРЅРѕРіРѕ',
+    'success',
+    2600,
+    added ? { label: 'РџРµСЂРµР№С‚Рё в†’', to: '/favorites' } : null
+  )
+}
+
+function toggleCompare() {
+  if (!product.value) return
+  const { added, replacedName } = compare.toggleWithInfo(product.value.id)
+  if (!added) {
+    toast.show('РЈР±СЂР°РЅРѕ РёР· СЃСЂР°РІРЅРµРЅРёСЏ')
+    return
+  }
+  const msg = replacedName
+    ? `Р”РѕР±Р°РІР»РµРЅРѕ Рє СЃСЂР°РІРЅРµРЅРёСЋ (Р·Р°РјРµРЅС‘РЅ В«${replacedName}В»)`
+    : `Р’ СЃСЂР°РІРЅРµРЅРёРё (${compare.ids.length}/3)`
+  toast.show(msg, 'success', 3500, { label: 'РЎСЂР°РІРЅРёС‚СЊ в†’', to: '/compare' })
+}
+
+function submitReview() {
+  if (!user.isLoggedIn) { toast.show('РќСѓР¶РЅР° Р°РІС‚РѕСЂРёР·Р°С†РёСЏ', 'error'); return }
+  if (!reviewText.value.trim()) { toast.show('РќР°РїРёС€РёС‚Рµ С‚РµРєСЃС‚', 'error'); return }
+  products.addReview(product.value.id, {
+    author: user.user.login,
+    rating: reviewRating.value,
+    text: reviewText.value.trim()
+  })
+  reviewText.value = ''
+  reviewRating.value = 5
+  toast.show('РћС‚Р·С‹РІ РґРѕР±Р°РІР»РµРЅ')
+}
+
+function removeReview(reviewId) {
+  products.deleteReview(product.value.id, reviewId)
+  confirmDeleteId.value = null
+  toast.show('РћС‚Р·С‹РІ СѓРґР°Р»С‘РЅ')
+}
+</script>
+
+<style scoped>
+.crumbs {
+  display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+  font-size: 0.85rem; color: var(--text-dim); margin-bottom: 20px;
+}
+.crumbs a { color: var(--text-muted); }
+.crumbs a:hover { color: var(--accent); }
+
+.grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 40px;
+  margin-bottom: 48px;
+}
+.gallery-wrap {
+  display: grid;
+  grid-template-columns: 72px 1fr;
+  gap: 12px;
+  align-items: start;
+}
+.gallery-wrap.oos .gallery { border-style: dashed; }
+.gallery-wrap.oos .photo { filter: grayscale(0.3); }
+
+.thumbs-col {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 420px;
+  overflow-y: auto;
+  padding: 2px;
+  scrollbar-width: thin;
+}
+.thumb {
+  flex: 0 0 auto;
+  width: 64px;
+  height: 48px;
+  border-radius: var(--radius-sm);
+  border: 2px solid var(--border-strong);
+  overflow: hidden;
+  padding: 0;
+  background: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.thumb.on { border-color: var(--accent); }
+.thumb img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.thumb-fallback { font-size: 1.1rem; }
+
+.gallery {
+  position: relative;
+  border-radius: var(--radius);
+  overflow: hidden;
+  border: 2px solid var(--border-strong);
+  background: #fff !important;
+  box-shadow: var(--shadow);
+}
+.gallery .photo {
+  aspect-ratio: 3 / 2;
+  width: 100%;
+  object-fit: contain;
+  display: block;
+  background: #fff;
+  min-height: 220px;
+  cursor: zoom-in;
+}
+.gallery .big { aspect-ratio: 3 / 2; min-height: 220px; background: #fff; }
+.nav-btn {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-sm);
+  border: 2px solid var(--border-strong);
+  background: var(--bg-card);
+  font-size: 1.4rem;
+  font-weight: 700;
+  box-shadow: 2px 2px 0 var(--border-strong);
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text);
+}
+.nav-btn.prev { left: 10px; }
+.nav-btn.next { right: 10px; }
+.nav-btn:hover { background: var(--mark); color: #0c0c0c; }
+.zoom-btn {
+  position: absolute;
+  bottom: 12px;
+  right: 12px;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-sm);
+  border: 2px solid var(--border-strong);
+  background: var(--bg-card);
+  color: var(--text);
+  font-size: 1rem;
+  z-index: 3;
+  box-shadow: 2px 2px 0 var(--border-strong);
+}
+.zoom-btn:hover { background: var(--mark); color: #0c0c0c; }
+.zoom-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  background: rgba(12, 12, 12, 0.88);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+.zoom-overlay img {
+  max-width: min(960px, 100%);
+  max-height: 90vh;
+  object-fit: contain;
+  border: 2px solid var(--border-strong);
+  background: #fff;
+}
+.zoom-close {
+  position: absolute;
+  top: 16px;
+  right: 20px;
+  width: 44px;
+  height: 44px;
+  font-size: 1.6rem;
+  color: #fff;
+  border: 2px solid #fff;
+  border-radius: var(--radius-sm);
+  background: transparent;
+}
+.soon-banner {
+  position: absolute; bottom: 0; left: 0; right: 0;
+  background: var(--warning); color: #1c1917;
+  text-align: center; font-weight: 700; font-size: 0.9rem; padding: 10px;
+}
+
+@media (max-width: 768px) {
+  .gallery-wrap { grid-template-columns: 1fr; }
+  .thumbs-col { flex-direction: row; max-height: none; overflow-x: auto; order: 2; }
+  .gallery { order: 1; }
+  .thumb { width: 64px; height: 48px; flex-shrink: 0; }
+}
+
+.meta {
+  display: flex; flex-wrap: wrap; gap: 10px;
+  margin-bottom: 12px; font-size: 0.85rem; color: var(--text-muted);
+}
+.rating { color: var(--warning); font-weight: 600; }
+.info {
+  background: var(--bg-card);
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius);
+  padding: 24px;
+  box-shadow: var(--shadow);
+}
+.info h1 { margin-bottom: 16px; }
+.price-block { display: flex; align-items: baseline; gap: 12px; margin-bottom: 16px; }
+.price { font-size: 2rem; font-weight: 800; color: var(--text); }
+.old { text-decoration: line-through; color: var(--text-dim); }
+.disc {
+  background: var(--danger); color: white;
+  font-size: 0.8rem; font-weight: 700; padding: 4px 8px; border-radius: var(--radius-sm);
+}
+.desc { margin-bottom: 8px; }
+.details { color: var(--text-muted); font-size: 0.95rem; margin-bottom: 16px; }
+.stock { font-weight: 600; color: var(--accent); margin-bottom: 12px; }
+.stock.out { color: var(--warning); }
+.in-cart-note {
+  margin-bottom: 16px;
+  padding: 8px 12px;
+  background: var(--accent-soft);
+  border: 1.5px solid var(--accent);
+  border-radius: var(--radius-sm);
+  font-size: 0.88rem;
+}
+.in-cart-note a { color: var(--accent); font-weight: 700; }
+.qty-row {
+  display: flex; align-items: center; gap: 6px;
+  margin-bottom: 18px; max-width: 140px;
+}
+.qty-row button {
+  width: 36px; height: 36px; border-radius: var(--radius-sm);
+  background: var(--bg-card); border: 1.5px solid var(--border-strong); font-size: 1.1rem;
+  color: var(--text);
+}
+.qty-row input { text-align: center; padding: 8px; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.btn-icon { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.btn-icon.active { background: var(--mark); color: #0c0c0c; border-color: var(--border-strong); }
+.ico {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ico.filled { fill: var(--accent); stroke: var(--accent); }
+
+.specs-section {
+  background: var(--bg-card);
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius);
+  padding: 24px;
+  margin-bottom: 40px;
+  box-shadow: var(--shadow);
+}
+.specs-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.specs-head h2 { margin: 0; }
+.specs-toggle {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--accent);
+  padding: 6px 12px;
+  border-radius: var(--radius-sm);
+}
+.specs-toggle:hover { background: var(--accent-soft); }
+.specs-group { margin-bottom: 20px; }
+.specs-group h3 { font-size: 0.95rem; margin-bottom: 8px; color: var(--text); }
+.specs-row {
+  display: grid;
+  grid-template-columns: minmax(140px, 42%) 1fr;
+  gap: 12px 20px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.9rem;
+}
+.specs-row:last-child { border-bottom: none; }
+.specs-row dt { color: var(--text-muted); font-weight: 400; }
+.specs-row dd { color: var(--text); font-weight: 500; margin: 0; }
+
+.reviews {
+  background: var(--bg-card);
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius);
+  padding: 24px;
+  box-shadow: var(--shadow);
+}
+.reviews-header { margin-bottom: 24px; }
+.rating-summary {
+  display: grid;
+  grid-template-columns: 140px 1fr;
+  gap: 24px;
+  align-items: center;
+  margin-top: 14px;
+  padding: 16px;
+  background: var(--bg-muted);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.big-score { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.big-score .num { font-size: 2.2rem; font-weight: 800; font-family: var(--font-display); line-height: 1; }
+.big-score .stars { color: var(--warning); font-size: 1.1rem; margin: 4px 0; }
+.big-score .stars .off { opacity: 0.25; }
+.big-score .count { font-size: 0.78rem; color: var(--text-dim); }
+.rating-bars { display: flex; flex-direction: column; gap: 4px; }
+.r-bar-row { display: flex; align-items: center; gap: 8px; font-size: 0.78rem; font-weight: 700; }
+.r-star { width: 30px; }
+.r-track { flex: 1; height: 8px; background: var(--bg-card); border: 1px solid var(--border); border-radius: 2px; overflow: hidden; }
+.r-fill { height: 100%; background: var(--warning); }
+.r-pct { width: 35px; text-align: right; color: var(--text-dim); }
+
+.auth-hint {
+  color: var(--text-muted); margin-bottom: 20px;
+  padding: 14px 16px; background: var(--bg-muted);
+  border-radius: var(--radius-sm); border: 1.5px solid var(--border);
+}
+.auth-hint a { color: var(--accent); font-weight: 600; }
+.review-form {
+  background: var(--bg-card); border: 1.5px solid var(--border);
+  border-radius: var(--radius); padding: 20px; margin-bottom: 24px;
+}
+.stars { margin-bottom: 12px; }
+.star { font-size: 1.6rem; color: var(--text-dim); padding: 0 2px; }
+.star.on { color: var(--warning); }
+.review-form textarea { margin-bottom: 12px; resize: vertical; }
+.list { display: flex; flex-direction: column; gap: 12px; }
+.review {
+  background: var(--bg-card); border: 1.5px solid var(--border);
+  border-radius: var(--radius-sm); padding: 16px; position: relative;
+}
+.rh { display: flex; justify-content: space-between; margin-bottom: 6px; }
+.rr { color: var(--warning); }
+.rev-admin { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+.confirm-text { font-size: 0.8rem; color: var(--text-muted); font-weight: 600; }
+.del-rev { font-size: 0.8rem; color: var(--danger); font-weight: 700; }
+.del-rev:hover { text-decoration: underline; }
+.cancel-rev { font-size: 0.8rem; color: var(--text-muted); font-weight: 600; }
+.cancel-rev:hover { color: var(--text); }
+
+.sticky-buy-bar {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 900;
+  background: var(--bg-card);
+  border-top: 3px solid var(--border-strong);
+  box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.15);
+  padding: 10px 0;
+}
+.sbb-inner { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.sbb-info { display: flex; align-items: center; gap: 12px; }
+.sbb-img { width: 44px; height: 32px; object-fit: contain; background: #fff; border: 1px solid var(--border); border-radius: 2px; }
+.sbb-price { display: block; font-weight: 800; font-size: 1.05rem; color: var(--accent); }
+
+.slide-up-enter-active, .slide-up-leave-active { transition: transform 0.25s ease; }
+.slide-up-enter-from, .slide-up-leave-to { transform: translateY(100%); }
+
+@media (max-width: 768px) {
+  .grid { grid-template-columns: 1fr; gap: 24px; }
+  .info { padding: 18px; }
+  .price { font-size: 1.6rem; }
+  .actions { flex-direction: column; }
+  .actions .btn { width: 100%; }
+  .rating-summary { grid-template-columns: 1fr; }
+}
+</style>

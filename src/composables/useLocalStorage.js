@@ -1,22 +1,26 @@
-import { ref, watch, onMounted } from 'vue';
+import { ref, watch } from 'vue'
+
+function readStorage(key, initial) {
+  try {
+    const saved = localStorage.getItem(key)
+    return saved !== null ? JSON.parse(saved) : initial
+  } catch {
+    return initial
+  }
+}
 
 export function useLocalStorage(key, initial, deep = false) {
-  const data = ref(initial);
+  const data = ref(readStorage(key, initial))
 
-  onMounted(() => {
-    try {
-      const saved = localStorage.getItem(key);
-      if (saved) data.value = JSON.parse(saved);
-    } catch (e) {
-    }
-  });
+  watch(
+    data,
+    (val) => {
+      try {
+        localStorage.setItem(key, JSON.stringify(val))
+      } catch {}
+    },
+    { deep }
+  )
 
-  watch(data, (val) => {
-    try {
-      localStorage.setItem(key, JSON.stringify(val));
-    } catch (e) {
-    }
-  }, { deep });
-
-  return data;
+  return data
 }

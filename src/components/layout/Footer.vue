@@ -3,27 +3,23 @@
     <div class="container">
       <div class="top">
         <div class="brand">
-          <div class="brand-row">
-            <span class="mark">Sv</span>
-            <strong>SeliveR</strong>
-          </div>
+          <router-link to="/" class="brand-row" aria-label="На главную">
+            <BrandLogo class="footer-logo" />
+          </router-link>
           <p>Магазин игровой периферии. Без лишнего шума — только железо, которое реально нужно.</p>
         </div>
         <div class="col">
-          <h4>Разделы</h4>
           <router-link to="/catalog">Каталог</router-link>
           <router-link to="/about">О магазине</router-link>
           <router-link to="/delivery">Доставка</router-link>
           <router-link to="/payment">Оплата</router-link>
         </div>
         <div class="col">
-          <h4>Документы</h4>
           <router-link to="/offer">Оферта</router-link>
           <router-link to="/agreement">Соглашение</router-link>
           <router-link to="/privacy">Конфиденциальность</router-link>
         </div>
         <div class="col">
-          <h4>Связь</h4>
           <a href="mailto:info@seliver.ru">info@seliver.ru</a>
           <a href="tel:+79999999999">+7 (999) 999-99-99</a>
           <span class="dim">10:00–21:00 МСК</span>
@@ -38,6 +34,7 @@
 </template>
 
 <script setup>
+import BrandLogo from '../BrandLogo.vue'
 </script>
 
 <style scoped>
@@ -57,32 +54,17 @@
   display: grid;
   grid-template-columns: 1.6fr 1fr 1fr 1fr;
   gap: 32px;
+  align-items: start;
   margin-bottom: 32px;
 }
 .brand-row {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 10px;
-  margin-bottom: 12px;
-}
-.mark {
-  width: 32px;
-  height: 32px;
-  border-radius: var(--radius-sm);
-  background: var(--accent);
-  color: #fff;
-  font-weight: 800;
-  font-size: 0.72rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.brand strong {
-  font-family: var(--font-display);
-  font-size: 1.15rem;
-  font-weight: 800;
+  margin-bottom: 14px;
   color: var(--text);
-  letter-spacing: -0.03em;
+}
+.footer-logo {
+  height: 26px;
 }
 .brand p {
   line-height: 1.55;
@@ -90,14 +72,6 @@
   margin: 0;
   color: var(--text-dim);
   font-size: 0.88rem;
-}
-.col h4 {
-  font-size: 0.75rem;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--text);
-  margin-bottom: 12px;
-  font-weight: 700;
 }
 .col a,
 .col .dim {

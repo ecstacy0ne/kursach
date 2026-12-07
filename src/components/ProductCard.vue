@@ -16,19 +16,21 @@
       </router-link>
       <span v-if="product.discount > 0 && product.inStock" class="tag">−{{ product.discount }}%</span>
       <span v-if="!product.inStock" class="tag soon">Скоро будет</span>
-      <button 
-        type="button" 
-        class="fav" 
-        :class="{ on: favorited }" 
-        @click.stop="toggleFav" 
+      <button
+        type="button"
+        class="fav"
+        :class="{ on: favorited }"
+        @click.stop="toggleFav"
         :aria-label="favorited ? 'Убрать из избранного' : 'В избранное'"
       >
-        {{ favorited ? '♥' : '♡' }}
+        <svg class="ico" :class="{ filled: favorited }" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+        </svg>
       </button>
     </div>
     <div class="body">
       <div class="meta">
-        <span class="rating">★ {{ product.rating }}</span>
+        <span class="rating">★ {{ Number(product.rating) > 0 ? product.rating : '—' }}</span>
         <span v-if="!product.inStock" class="soon-text">ожидается</span>
         <span v-if="specBadge" class="spec-badge">{{ specBadge }}</span>
       </div>
@@ -38,26 +40,44 @@
         <span v-if="product.discount > 0" class="old">{{ product.price.toLocaleString('ru-RU') }} ₽</span>
       </div>
       <div class="actions">
+        <div v-if="qtyInCart > 0 && product.inStock" class="qty-inline">
+          <button
+            type="button"
+            class="qty-step"
+            aria-label="Уменьшить количество"
+            @click="cartStore.updateQuantity(product.id, qtyInCart - 1)"
+          >−</button>
+          <router-link to="/cart" class="qty-val" title="Открыть корзину">
+            {{ qtyInCart }} в корз.
+          </router-link>
+          <button
+            type="button"
+            class="qty-step"
+            aria-label="Увеличить количество"
+            @click="cartStore.updateQuantity(product.id, qtyInCart + 1)"
+          >+</button>
+        </div>
         <button
+          v-else
           type="button"
           class="btn btn-small add"
-          :class="[
-            justAdded ? 'btn-added' : (product.inStock ? 'btn-primary' : 'btn-secondary')
-          ]"
+          :class="product.inStock ? 'btn-primary' : 'btn-secondary'"
           :disabled="!product.inStock"
           @click="addCart"
         >
-          {{ justAdded ? '✓ В корзине' : (product.inStock ? 'В корзину' : 'Скоро') }}
+          {{ product.inStock ? 'В корзину' : 'Скоро' }}
         </button>
-        <button 
-          type="button" 
-          class="cmp" 
-          :class="{ on: inCompare }" 
-          @click="toggleCompare" 
-          title="Сравнить" 
+        <button
+          type="button"
+          class="cmp"
+          :class="{ on: inCompare }"
+          @click="toggleCompare"
+          title="Сравнить"
           aria-label="Сравнить"
         >
-          ⇄
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M16 3l4 4-4 4M20 7H4M8 21l-4-4 4-4M4 17h16" />
+          </svg>
         </button>
       </div>
     </div>
@@ -65,7 +85,7 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useCartStore, useFavoritesStore, useToastStore, useCompareStore } from '../stores'
 
 const props = defineProps({ product: { type: Object, required: true } })
@@ -75,16 +95,24 @@ const toast = useToastStore()
 const compare = useCompareStore()
 
 const imgError = ref(false)
-const justAdded = ref(false)
-let timer = null
+
+watch(() => props.product.image, () => {
+  imgError.value = false
+})
 
 const finalPrice = computed(() => cartStore.discountedPrice(props.product))
+const qtyInCart = computed(() => cartStore.getQuantity(props.product.id))
 const favorited = computed(() => favStore.isFavorite(props.product.id))
 const inCompare = computed(() => compare.has(props.product.id))
+
 const imgSrc = computed(() => {
   if (imgError.value || !props.product.image) return null
-  return `/images/${props.product.image}`
+  const img = String(props.product.image).trim()
+  if (!img) return null
+  if (/^(https?:\/\/|data:|blob:|\/)/i.test(img)) return img
+  return `/images/${img}`
 })
+
 const emoji = computed(() => {
   const map = { mice: '🖱️', keyboards: '⌨️', headsets: '🎧', mousepads: '🟩' }
   return map[props.product.category] || '🎮'
@@ -100,25 +128,31 @@ const specBadge = computed(() => {
 
 function addCart() {
   if (!props.product.inStock) return
-  cartStore.add(props.product)
-  toast.show('Товар добавлен в корзину')
-  
-  // Микро-отклик кнопки
-  justAdded.value = true
-  clearTimeout(timer)
-  timer = setTimeout(() => {
-    justAdded.value = false
-  }, 1200)
+  if (cartStore.add(props.product)) {
+    toast.show('Добавлено в корзину', 'success', 3200, { label: 'Открыть →', to: '/cart' })
+  }
 }
 
 function toggleFav() {
   const added = favStore.toggle(props.product)
-  toast.show(added ? 'В избранном' : 'Убрано')
+  toast.show(
+    added ? 'В избранном' : 'Убрано из избранного',
+    'success',
+    2600,
+    added ? { label: 'Перейти →', to: '/favorites' } : null
+  )
 }
 
 function toggleCompare() {
-  const added = compare.toggle(props.product.id)
-  toast.show(added ? 'В сравнении (до 3 шт.)' : 'Убрано из сравнения')
+  const { added, replacedName } = compare.toggleWithInfo(props.product.id)
+  if (!added) {
+    toast.show('Убрано из сравнения')
+    return
+  }
+  const msg = replacedName
+    ? `Добавлено к сравнению (заменён «${replacedName}»)`
+    : `В сравнении (${compare.ids.length}/3)`
+  toast.show(msg, 'success', 3500, { label: 'Сравнить →', to: '/compare' })
 }
 </script>
 
@@ -195,12 +229,25 @@ function toggleCompare() {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.95rem;
   color: var(--text-muted);
   z-index: 2;
   box-shadow: 2px 2px 0 var(--border-strong);
 }
 .fav:hover, .fav.on { color: var(--accent); background: var(--bg-card); }
+
+.ico {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  display: block;
+}
+.ico.filled {
+  fill: currentColor;
+}
 
 .body {
   padding: 12px 12px 14px;
@@ -276,15 +323,44 @@ function toggleCompare() {
   display: flex;
   gap: 8px;
   margin-top: auto;
+  align-items: stretch;
 }
 .add { flex: 1; }
 
-.btn-added {
-  background: var(--mark) !important;
-  color: #0c0c0c !important;
-  border-color: var(--border-strong) !important;
-  box-shadow: 2px 2px 0 var(--border-strong) !important;
-  transform: translate(2px, 2px);
+.qty-inline {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  height: 38px;
+  background: var(--mark);
+  color: #0c0c0c;
+  border: 2px solid var(--border-strong);
+  border-radius: 3px;
+  box-shadow: 2px 2px 0 var(--border-strong);
+  overflow: hidden;
+}
+.qty-step {
+  width: 32px;
+  height: 100%;
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: #0c0c0c;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.qty-step:hover {
+  background: rgba(0, 0, 0, 0.1);
+}
+.qty-val {
+  flex: 1;
+  text-align: center;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #0c0c0c;
+  white-space: nowrap;
+  padding: 0 4px;
 }
 
 .cmp {
@@ -294,10 +370,11 @@ function toggleCompare() {
   border: 2px solid var(--border-strong);
   background: var(--bg-card);
   color: var(--text);
-  font-size: 1rem;
   flex-shrink: 0;
   box-shadow: 2px 2px 0 var(--border-strong);
-  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 .cmp:hover, .cmp.on {
   background: var(--mark);

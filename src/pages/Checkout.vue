@@ -16,16 +16,69 @@
           <span class="sep">→</span>
           <span class="step muted">3 · Готово</span>
         </div>
-        <form @submit.prevent="submit" class="checkout">
+
+        <div v-if="hasOutOfStock" class="block oos-alert">
+          <p>В корзине есть товары, которых нет в наличии. Удалите их перед оформлением заказа.</p>
+          <router-link to="/cart" class="btn btn-secondary btn-small" style="margin-top: 10px;">
+            Вернуться в корзину
+          </router-link>
+        </div>
+
+        <form @submit.prevent="submit" class="checkout" novalidate>
           <section class="block">
             <h2>Контакты</h2>
             <div class="row2">
-              <div class="field"><label>Имя</label><input v-model="order.firstName" required /></div>
-              <div class="field"><label>Фамилия</label><input v-model="order.lastName" required /></div>
+              <div class="field">
+                <label for="co-first">Имя *</label>
+                <input
+                  id="co-first"
+                  v-model="order.firstName"
+                  type="text"
+                  maxlength="50"
+                  autocomplete="given-name"
+                  required
+                  @input="error = ''"
+                />
+              </div>
+              <div class="field">
+                <label for="co-last">Фамилия *</label>
+                <input
+                  id="co-last"
+                  v-model="order.lastName"
+                  type="text"
+                  maxlength="50"
+                  autocomplete="family-name"
+                  required
+                  @input="error = ''"
+                />
+              </div>
             </div>
             <div class="row2">
-              <div class="field"><label>Email</label><input v-model="order.email" type="email" required /></div>
-              <div class="field"><label>Телефон</label><input v-model="order.phone" type="tel" required @input="formatPhone" placeholder="+7 (___) ___-__-__" /></div>
+              <div class="field">
+                <label for="co-email">Email *</label>
+                <input
+                  id="co-email"
+                  v-model="order.email"
+                  type="email"
+                  autocomplete="email"
+                  required
+                  @input="error = ''"
+                />
+              </div>
+              <div class="field">
+                <label for="co-phone">Телефон *</label>
+                <input
+                  id="co-phone"
+                  v-model="order.phone"
+                  type="tel"
+                  inputmode="tel"
+                  autocomplete="tel"
+                  maxlength="18"
+                  required
+                  placeholder="+7 (___) ___-__-__"
+                  @input="formatPhone"
+                />
+              </div>
             </div>
           </section>
 
@@ -33,47 +86,119 @@
             <h2>Доставка</h2>
             <div class="row2">
               <div class="field">
-                <label>Страна</label>
-                <select v-model="order.country" required @change="order.city = ''">
-                  <option value="">Выберите</option>
+                <label for="co-country">Страна *</label>
+                <select id="co-country" v-model="order.country" autocomplete="country-name" required @change="error = ''">
                   <option v-for="(cities, c) in countries" :key="c" :value="c">{{ c }}</option>
+                  <option value="Другая">Другая</option>
                 </select>
               </div>
               <div class="field">
-                <label>Город</label>
-                <select v-model="order.city" required :disabled="!order.country">
-                  <option value="">Выберите</option>
-                  <option v-for="c in cityList" :key="c" :value="c">{{ c }}</option>
-                </select>
+                <label for="co-city">Город *</label>
+                <input
+                  id="co-city"
+                  v-model="order.city"
+                  list="city-suggestions"
+                  maxlength="80"
+                  autocomplete="address-level2"
+                  required
+                  placeholder="Выберите или введите любой город"
+                  @input="error = ''"
+                />
+                <datalist id="city-suggestions">
+                  <option v-for="c in cityList" :key="c" :value="c" />
+                </datalist>
               </div>
             </div>
             <div class="field">
-              <label>Адрес</label>
-              <input v-model="order.address" required placeholder="Улица, дом, квартира" />
+              <label for="co-address">Адрес *</label>
+              <input
+                id="co-address"
+                v-model="order.address"
+                maxlength="160"
+                autocomplete="street-address"
+                required
+                placeholder="Улица, дом, квартира"
+                @input="error = ''"
+              />
             </div>
           </section>
 
           <section class="block">
             <div class="block-head-with-badge">
-              <h2>Оплата картой</h2>
-              <span v-if="cardBrand" class="card-brand-badge" :class="cardBrand.type">
+              <h2>Способ оплаты</h2>
+              <span v-if="order.paymentMethod === 'card' && cardBrand" class="card-brand-badge" :class="cardBrand.type">
                 {{ cardBrand.label }}
               </span>
             </div>
-            <div class="field">
-              <label>Номер карты</label>
-              <input v-model="order.cardNumber" required maxlength="19" placeholder="XXXX XXXX XXXX XXXX" @input="formatCard" />
+
+            <div class="pay-methods" role="radiogroup" aria-label="Способ оплаты">
+              <label class="pay-opt" :class="{ on: order.paymentMethod === 'card' }">
+                <input type="radio" value="card" v-model="order.paymentMethod" hidden @change="error = ''" />
+                <strong>Картой онлайн</strong>
+                <span>МИР, Visa, Mastercard</span>
+              </label>
+              <label class="pay-opt" :class="{ on: order.paymentMethod === 'sbp' }">
+                <input type="radio" value="sbp" v-model="order.paymentMethod" hidden @change="error = ''" />
+                <strong>СБП</strong>
+                <span>По QR-коду без комиссии</span>
+              </label>
+              <label class="pay-opt" :class="{ on: order.paymentMethod === 'cash' }">
+                <input type="radio" value="cash" v-model="order.paymentMethod" hidden @change="error = ''" />
+                <strong>При получении</strong>
+                <span>Курьеру или в ПВЗ</span>
+              </label>
             </div>
-            <div class="row2">
+
+            <template v-if="order.paymentMethod === 'card'">
               <div class="field">
-                <label>Срок ММ/ГГ</label>
-                <input v-model="order.expiry" required maxlength="5" placeholder="MM/YY" @input="formatExpiry" />
+                <label for="co-card">Номер карты *</label>
+                <input
+                  id="co-card"
+                  v-model="order.cardNumber"
+                  inputmode="numeric"
+                  autocomplete="cc-number"
+                  required
+                  maxlength="19"
+                  placeholder="XXXX XXXX XXXX XXXX"
+                  @input="formatCard"
+                />
               </div>
-              <div class="field">
-                <label>CVV</label>
-                <input v-model="order.cvv" required maxlength="3" type="password" @input="formatCvv" />
+              <div class="row2">
+                <div class="field">
+                  <label for="co-exp">Срок ММ/ГГ *</label>
+                  <input
+                    id="co-exp"
+                    v-model="order.expiry"
+                    inputmode="numeric"
+                    autocomplete="cc-exp"
+                    required
+                    maxlength="5"
+                    placeholder="MM/YY"
+                    @input="formatExpiry"
+                  />
+                </div>
+                <div class="field">
+                  <label for="co-cvv">CVV *</label>
+                  <input
+                    id="co-cvv"
+                    v-model="order.cvv"
+                    type="password"
+                    inputmode="numeric"
+                    autocomplete="cc-csc"
+                    required
+                    maxlength="3"
+                    placeholder="•••"
+                    @input="formatCvv"
+                  />
+                </div>
               </div>
-            </div>
+            </template>
+            <p v-else-if="order.paymentMethod === 'sbp'" class="pay-note">
+              Ссылка и QR-код СБП будут сформированы сразу после подтверждения заказа.
+            </p>
+            <p v-else class="pay-note">
+              Оплата наличными или банковской картой при получении заказа.
+            </p>
           </section>
 
           <section class="block summary">
@@ -81,13 +206,16 @@
             <div class="line"><span>Товары ({{ cart.count }})</span><span>{{ cart.subtotal.toLocaleString('ru-RU') }} ₽</span></div>
             <div class="line"><span>Доставка</span><span>{{ cart.deliveryPrice === 0 ? 'Бесплатно' : cart.deliveryPrice + ' ₽' }}</span></div>
             <div class="line total"><span>К оплате</span><span>{{ cart.total.toLocaleString('ru-RU') }} ₽</span></div>
-            <p v-if="error" class="err">{{ error }}</p>
-            <button type="submit" class="btn btn-primary btn-block">Оплатить {{ cart.total.toLocaleString('ru-RU') }} ₽</button>
+            <p v-if="error" class="err" role="alert">{{ error }}</p>
+            <button type="submit" class="btn btn-primary btn-block" :disabled="hasOutOfStock">
+              {{ order.paymentMethod === 'cash'
+                ? `Оформить заказ на ${cart.total.toLocaleString('ru-RU')} ₽`
+                : `Оплатить ${cart.total.toLocaleString('ru-RU')} ₽` }}
+            </button>
           </section>
         </form>
       </template>
 
-      <!-- Чек после успешного заказа с кнопкой копирования -->
       <div v-if="receipt" class="receipt" id="receipt">
         <div class="step-bar done">
           <span class="step muted">1 · Контакты</span>
@@ -96,7 +224,7 @@
           <span class="sep">→</span>
           <span class="step on">3 · Готово</span>
         </div>
-        
+
         <div class="order-id-row">
           <h2>Заказ #{{ receipt.id }} оформлен</h2>
           <button type="button" class="copy-btn" @click="copyOrderId(receipt.id)">
@@ -104,16 +232,17 @@
           </button>
         </div>
 
-        <p class="muted">{{ formatDate(receipt.date) }}</p>
+        <p class="muted">{{ formatDate(receipt.date) }} · Оплата: {{ paymentLabel(receipt.paymentMethod) }}</p>
         <ul>
           <li v-for="item in receipt.items" :key="item.id">
-            {{ item.name }} × {{ item.quantity }} — {{ ((item.finalPrice || item.price) * item.quantity).toLocaleString('ru-RU') }} ₽
+            {{ item.name }} × {{ item.quantity }} — {{ (cart.discountedPrice(item) * item.quantity).toLocaleString('ru-RU') }} ₽
           </li>
         </ul>
         <p class="total">Итого: {{ receipt.total.toLocaleString('ru-RU') }} ₽</p>
         <p>{{ receipt.firstName }} {{ receipt.lastName }}, {{ receipt.country }}, г. {{ receipt.city }}, {{ receipt.address }}</p>
         <div class="receipt-actions">
           <button type="button" class="btn btn-secondary" @click="printReceipt">Печать чека</button>
+          <router-link to="/profile" class="btn btn-outline">Мои заказы</router-link>
           <router-link to="/" class="btn btn-primary">На главную</router-link>
         </div>
       </div>
@@ -137,20 +266,24 @@ const receipt = ref(null)
 const copied = ref(false)
 
 const countries = {
-  Россия: ['Москва', 'Санкт-Петербург', 'Казань', 'Новосибирск', 'Екатеринбург'],
-  Беларусь: ['Минск', 'Гомель', 'Брест'],
-  Казахстан: ['Астана', 'Алматы', 'Шымкент']
+  Россия: [
+    'Москва', 'Санкт-Петербург', 'Казань', 'Новосибирск', 'Екатеринбург',
+    'Нижний Новгород', 'Самара', 'Краснодар', 'Ростов-на-Дону', 'Владивосток'
+  ],
+  Беларусь: ['Минск', 'Гомель', 'Брест', 'Гродно', 'Витебск'],
+  Казахстан: ['Астана', 'Алматы', 'Шымкент', 'Караганда']
 }
 
 const order = reactive({
   firstName: '', lastName: '', email: '', phone: '',
-  country: '', city: '', address: '',
+  country: 'Россия', city: '', address: '',
+  paymentMethod: 'card',
   cardNumber: '', expiry: '', cvv: ''
 })
 
 const cityList = computed(() => countries[order.country] || [])
+const hasOutOfStock = computed(() => cart.items.some((i) => i.inStock === false))
 
-// Определение бренда карты
 const cardBrand = computed(() => {
   const num = order.cardNumber.replace(/\s/g, '')
   if (num.startsWith('2')) return { type: 'mir', label: 'МИР' }
@@ -159,9 +292,13 @@ const cardBrand = computed(() => {
   return null
 })
 
+function paymentLabel(m) {
+  return ({ card: 'Картой онлайн', sbp: 'СБП', cash: 'При получении' })[m] || 'Картой онлайн'
+}
+
 onMounted(() => {
   if (!user.isLoggedIn) {
-    router.replace('/login')
+    router.replace({ path: '/login', query: { redirect: '/checkout' } })
     return
   }
   const u = user.user
@@ -171,15 +308,16 @@ onMounted(() => {
   order.phone = u.phone || ''
 })
 
-function formatPhone() {
+function formatPhone(e) {
+  error.value = ''
   let d = order.phone.replace(/\D/g, '')
-  if (!d.length) {
+  if (!d.length || (e?.inputType === 'deleteContentBackward' && d === '7')) {
     order.phone = ''
     return
   }
-  if (d.length > 11) d = d.slice(0, 11)
   if (d.startsWith('8')) d = '7' + d.slice(1)
   if (!d.startsWith('7')) d = '7' + d
+  if (d.length > 11) d = d.slice(0, 11)
 
   let f = '+7'
   if (d.length > 1) f += ' (' + d.slice(1, 4)
@@ -190,15 +328,18 @@ function formatPhone() {
 }
 
 function formatCard() {
-  let d = order.cardNumber.replace(/\D/g, '').slice(0, 16)
+  error.value = ''
+  const d = order.cardNumber.replace(/\D/g, '').slice(0, 16)
   order.cardNumber = d.replace(/(\d{4})(?=\d)/g, '$1 ').trim()
 }
 
 function formatCvv(e) {
+  error.value = ''
   order.cvv = e.target.value.replace(/\D/g, '').slice(0, 3)
 }
 
 function formatExpiry() {
+  error.value = ''
   let d = order.expiry.replace(/\D/g, '').slice(0, 4)
   if (d.length >= 3) d = d.slice(0, 2) + '/' + d.slice(2)
   order.expiry = d
@@ -209,7 +350,7 @@ function validateCard() {
   if (digits.length !== 16) return 'Номер карты — 16 цифр'
   if (!/^\d{2}\/\d{2}$/.test(order.expiry)) return 'Формат срока ММ/ГГ'
   const [mm, yy] = order.expiry.split('/').map(Number)
-  if (mm < 1 || mm > 12) return 'Неверный месяц'
+  if (mm < 1 || mm > 12) return 'Неверный месяц срока действия'
   const now = new Date()
   const cy = now.getFullYear() % 100
   const cm = now.getMonth() + 1
@@ -218,29 +359,54 @@ function validateCard() {
   return null
 }
 
-function copyOrderId(id) {
-  navigator.clipboard.writeText(String(id))
-  copied.value = true
-  toast.show('Номер заказа скопирован')
-  setTimeout(() => { copied.value = false }, 2000)
+async function copyOrderId(id) {
+  try {
+    await navigator.clipboard.writeText(String(id))
+    copied.value = true
+    toast.show('Номер заказа скопирован')
+    setTimeout(() => { copied.value = false }, 2000)
+  } catch {
+    toast.show('Не удалось скопировать номер', 'error')
+  }
 }
 
 function submit() {
   error.value = ''
-  const err = validateCard()
-  if (err) { error.value = err; return }
+  if (!cart.items.length) { error.value = 'Корзина пуста'; return }
+  if (hasOutOfStock.value) { error.value = 'В корзине есть отсутствующие товары'; return }
+
+  const firstName = order.firstName.trim()
+  const lastName = order.lastName.trim()
+  const email = order.email.trim()
+  const city = order.city.trim()
+  const address = order.address.trim()
+  const phoneDigits = order.phone.replace(/\D/g, '')
+
+  if (!firstName || !lastName) { error.value = 'Укажите имя и фамилию'; return }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { error.value = 'Введите корректный email'; return }
+  if (phoneDigits.length !== 11 || !phoneDigits.startsWith('7')) {
+    error.value = 'Введите полный номер телефона (+7 и 10 цифр)'
+    return
+  }
+  if (!order.country || !city || !address) { error.value = 'Заполните адрес доставки'; return }
+
+  if (order.paymentMethod === 'card') {
+    const err = validateCard()
+    if (err) { error.value = err; return }
+  }
 
   const newOrder = {
     id: Date.now(),
     userId: user.user.id,
     status: 'new',
-    firstName: order.firstName,
-    lastName: order.lastName,
-    email: order.email,
-    phone: order.phone,
+    paymentMethod: order.paymentMethod,
+    firstName,
+    lastName,
+    email,
+    phone: order.phone.trim(),
     country: order.country,
-    city: order.city,
-    address: order.address,
+    city,
+    address,
     items: JSON.parse(JSON.stringify(cart.items)),
     subtotal: cart.subtotal,
     delivery: cart.deliveryPrice,
@@ -285,13 +451,20 @@ function printReceipt() {
   padding: 20px;
   box-shadow: var(--shadow);
 }
-.block h2 { font-size: 1.05rem; }
+.oos-alert {
+  margin-bottom: 16px;
+  border-color: var(--danger);
+  color: var(--danger);
+  font-weight: 600;
+}
+.block h2 { font-size: 1.05rem; margin-bottom: 12px; }
 .block-head-with-badge {
   display: flex;
   justify-content: space-between;
   align-items: center;
   margin-bottom: 14px;
 }
+.block-head-with-badge h2 { margin-bottom: 0; }
 .card-brand-badge {
   font-size: 0.75rem;
   font-weight: 800;
@@ -302,6 +475,40 @@ function printReceipt() {
 .card-brand-badge.mir { background: #0079c2; color: #fff; }
 .card-brand-badge.visa { background: #1a1f71; color: #fff; }
 .card-brand-badge.mc { background: #eb001b; color: #fff; }
+
+.pay-methods {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.pay-opt {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 12px;
+  border: 2px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+  cursor: pointer;
+  transition: border-color var(--transition), background-color var(--transition), box-shadow var(--transition);
+}
+.pay-opt strong { font-size: 0.88rem; color: var(--text); }
+.pay-opt span { font-size: 0.75rem; color: var(--text-dim); }
+.pay-opt:hover { border-color: var(--border-strong); }
+.pay-opt.on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: 2px 2px 0 var(--border-strong);
+}
+.pay-note {
+  font-size: 0.88rem;
+  color: var(--text-muted);
+  padding: 10px 12px;
+  background: var(--bg-muted);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+}
 
 .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
 .field { margin-bottom: 10px; }
@@ -327,6 +534,8 @@ function printReceipt() {
   justify-content: space-between;
   align-items: center;
   margin-bottom: 8px;
+  gap: 10px;
+  flex-wrap: wrap;
 }
 .copy-btn {
   font-size: 0.8rem;
@@ -337,10 +546,7 @@ function printReceipt() {
   border-radius: 3px;
   color: var(--text);
 }
-.copy-btn:hover {
-  background: var(--mark);
-  color: #0c0c0c;
-}
+.copy-btn:hover { background: var(--mark); color: #0c0c0c; }
 .receipt .muted { color: var(--text-muted); margin-bottom: 16px; }
 .receipt ul { list-style: none; margin-bottom: 12px; }
 .receipt li { padding: 6px 0; border-bottom: 1px solid var(--bg-muted); font-size: 0.95rem; }
@@ -348,11 +554,21 @@ function printReceipt() {
 .receipt-actions { display: flex; gap: 10px; margin-top: 20px; flex-wrap: wrap; }
 
 @media print {
-  .header, .footer, .toast-container, .page-title, .checkout, .receipt-actions, nav, .step-bar, .copy-btn { display: none !important; }
+  :global(.header),
+  :global(.footer),
+  :global(.toast-container),
+  .page-title,
+  .checkout,
+  .receipt-actions,
+  nav,
+  .step-bar,
+  .copy-btn {
+    display: none !important;
+  }
   .receipt { border: none; box-shadow: none; }
 }
 
 @media (max-width: 560px) {
-  .row2 { grid-template-columns: 1fr; }
+  .row2, .pay-methods { grid-template-columns: 1fr; }
 }
 </style>

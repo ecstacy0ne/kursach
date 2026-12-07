@@ -2,7 +2,11 @@
   <div id="app-container">
     <Header />
     <main class="main-content">
-      <router-view />
+      <router-view v-slot="{ Component, route }">
+        <Transition name="page" mode="out-in">
+          <component :is="Component" :key="route.path" />
+        </Transition>
+      </router-view>
     </main>
     <Footer />
 
@@ -46,7 +50,7 @@ onMounted(() => {
 
 .toast-anim-enter-active,
 .toast-anim-leave-active {
-  transition: all 0.2s ease;
+  transition: opacity 0.2s ease, transform 0.2s ease;
 }
 
 .toast-anim-enter-from,
